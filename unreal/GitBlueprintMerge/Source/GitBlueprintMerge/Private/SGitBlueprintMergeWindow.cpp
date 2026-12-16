@@ -1776,7 +1776,7 @@ TSharedPtr<SWidget> SGitBlueprintMergeWindow::MakeDetailsView(EResolution Side, 
 		if (!Blueprint)
 		{
 			FString Name;
-			if (Key.StartsWith(TEXT("prop/")))
+			if (Key.StartsWith(TEXT("prop/")) || Key.StartsWith(TEXT("item/")))
 				Name = Key.Mid(5);
 			else if (Key.StartsWith(TEXT("param/")))
 				Key.Mid(6).Split(TEXT("/"), &Name, nullptr);

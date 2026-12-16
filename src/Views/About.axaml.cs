@@ -36,6 +36,8 @@ namespace SourceGit.Views
                     TxtVersion.Text = $"v{ver.Major}.{ver.Minor}.{Math.Max(ver.Build, 0)}"; // MyGitGUI: three-part GitO versions
             }
 
+            if (Models.UnrealEngine.TeamPreview)
+                TxtVersion.Text += " · Team Preview 1";
             var copyright = assembly.GetCustomAttribute<AssemblyCopyrightAttribute>();
             if (copyright != null)
                 TxtCopyright.Text = copyright.Copyright;

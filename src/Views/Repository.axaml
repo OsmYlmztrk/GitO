@@ -208,7 +208,7 @@
                 </ToolTip.Tip>
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                   <Path Grid.Column="0" Classes="nav_icon" Data="{StaticResource Icons.Changes}"/>
-                  <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Local Changes" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{DynamicResource Text.WorkingCopy}" TextTrimming="CharacterEllipsis"/>
                   <Path Grid.Column="2" Width="12" Height="12" Margin="0,0,6,0"
                         Data="{StaticResource Icons.Info}" Fill="DarkOrange"
                         IsVisible="{Binding InProgressContext, Converter={x:Static ObjectConverters.IsNotNull}}"/>
@@ -230,7 +230,7 @@
                 </ToolTip.Tip>
                 <Grid ColumnDefinitions="Auto,*">
                   <Path Grid.Column="0" Classes="nav_icon" Data="{StaticResource Icons.Histories}"/>
-                  <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="All Commits" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{DynamicResource Text.Repository.AllCommits}" TextTrimming="CharacterEllipsis"/>
                 </Grid>
               </Button>
 
@@ -255,7 +255,13 @@
               </Button>
 
               <!-- MyGitGUI: conflict radar -->
-              <Button Classes="nav_item" IsVisible="{Binding Remotes, Converter={x:Static c:ListConverters.IsNotNullOrEmpty}}">
+              <Button Classes="nav_item">
+                <Button.IsVisible>
+                  <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="ConflictRadar.IsEnabled" FallbackValue="False"/>
+                    <Binding Path="Remotes" Converter="{x:Static c:ListConverters.IsNotNullOrEmpty}"/>
+                  </MultiBinding>
+                </Button.IsVisible>
                 <Button.Flyout>
                   <Flyout Placement="RightEdgeAlignedTop">
                     <v:ConflictRadarPanel DataContext="{Binding ConflictRadar}"/>
@@ -263,14 +269,14 @@
                 </Button.Flyout>
                 <ToolTip.Tip>
                   <StackPanel MaxWidth="300" Spacing="4">
-                    <TextBlock Text="Çakışma Radarı" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource Text.ConflictRadar}" FontWeight="SemiBold"/>
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush.FG2}"
-                               Text="Değiştirdiğin dosyalar, ekip arkadaşlarının yakın zamanda push ettiği branch'lerde de değiştiyse uyarır."/>
+                               Text="{DynamicResource Text.ConflictRadar.Tip}"/>
                   </StackPanel>
                 </ToolTip.Tip>
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                   <Path Grid.Column="0" Classes="nav_icon" Data="{StaticResource Icons.Conflict}"/>
-                  <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Çakışma Radarı" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{DynamicResource Text.ConflictRadar}" TextTrimming="CharacterEllipsis"/>
                   <v:LoadingIcon Grid.Column="2" Width="12" Height="12" Margin="0,0,6,0" IsVisible="{Binding ConflictRadar.IsScanning}"/>
                   <Border Grid.Column="3" Classes="nav_badge radar" Classes.danger="{Binding ConflictRadar.HasHighRisk}" Classes.quiet="{Binding !ConflictRadar.HasAlert}"
                           IsVisible="{Binding ConflictRadar.HasRisks}">
@@ -869,6 +875,7 @@
     <!-- MyGitGUI: conflict radar toasts -->
     <ItemsControl HorizontalAlignment="Right" VerticalAlignment="Bottom"
                   Margin="0,0,20,20" Width="390"
+                  IsVisible="{Binding ConflictRadar.IsEnabled, FallbackValue=False}"
                   ItemsSource="{Binding ConflictRadar.Toasts}">
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="m:ConflictRisk">

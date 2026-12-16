@@ -3,6 +3,7 @@
 #pragma once
 
 #include "AssetMerge.h"
+#include "UObject/StrongObjectPtr.h"
 
 class UBlueprint;
 class UPackage;
@@ -13,6 +14,8 @@ namespace GitBlueprintMerge
 	struct FRevision
 	{
 		FString TempFile;
+		// Slate sessions can span many GC cycles, including during preview recompilation.
+		TStrongObjectPtr<UObject> KeepAlive;
 		UPackage* Package = nullptr;
 		UObject* Asset = nullptr;
 		/** Set when Asset is a Blueprint. */
@@ -106,6 +109,8 @@ namespace GitBlueprintMerge
 		FSnapshot BaseSnap;
 		FSnapshot OursSnap;
 		FSnapshot TheirsSnap;
+		/** Data asset arrays compared as one value in this merge (see FindWholeArrays). */
+		TSet<FString> WholeArrays;
 		FMergePlan Plan;
 		FMergePlan MergedPlan;
 		TArray<FString> Unsupported;
@@ -118,6 +123,9 @@ namespace GitBlueprintMerge
 		TArray<FRevision> OldPreviews;
 		FSnapshot PreviewSnap;
 		TArray<FString> PreviewProblems;
+
+		/** Snapshot of a revision, with WholeArrays joined so its keys match the plan's. */
+		FSnapshot Snapshot(const UObject* Asset) const;
 
 		/** Text for one unsupported change found in a plan. */
 		FString DescribeUnsupported(const FDecision& Decision) const;

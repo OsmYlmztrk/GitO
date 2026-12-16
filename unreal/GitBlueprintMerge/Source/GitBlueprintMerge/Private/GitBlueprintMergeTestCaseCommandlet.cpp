@@ -17,6 +17,8 @@
 #include "Engine/Blueprint.h"
 #include "Engine/BlueprintGeneratedClass.h"
 #include "Engine/DataTable.h"
+#include "Engine/PreviewMeshCollection.h"
+#include "Engine/PrimaryAssetLabel.h"
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
 #include "K2Node_CallFunction.h"
@@ -256,9 +258,10 @@ namespace
 
 	/**
 	 * -DataFixtures: a data asset, a data table and a material instance, each as <Name>_Base/_Ours/_Theirs with
-	 * clean changes on both sides and one conflict.
+	 * clean changes on both sides and one conflict. Plus two data assets with arrays: one merged per element, one
+	 * kept whole because ours inserted an element at the front.
 	 */
-	int32 WriteDataFixtures(const FString& OutDir)
+	int32 WriteDataFixtures(const FString& OutDir, const FString& Only)
 	{
 		using namespace GitBlueprintMerge;
 
@@ -289,6 +292,47 @@ namespace
 				SetText(Asset, TEXT("DebugColor"), bOurs ? TEXT("(B=10,G=10,R=255,A=255)") : TEXT("(B=10,G=200,R=10,A=255)"));
 				SetText(Asset, bOurs ? TEXT("DataLayerType") : TEXT("bSupportsActorFilters"), bOurs ? TEXT("Editor") : TEXT("True"));
 				SetText(Asset, TEXT("LoadFilter"), bOurs ? TEXT("ClientOnly") : TEXT("ServerOnly"));
+			},
+		});
+		// SkeletalMeshes = ((SkeletalMesh=M<n>, AnimBlueprint=...), ...): a struct array split into elements and fields.
+		auto Entries = [](TArray<FString> Meshes, TArray<FString> Anims)
+		{
+			TArray<FString> Items;
+			for (int32 Index = 0; Index < Meshes.Num(); ++Index)
+				Items.Add(FString::Printf(TEXT("(SkeletalMesh=\"/Game/%s.%s\",AnimBlueprint=%s)"), *Meshes[Index], *Meshes[Index],
+					Anims[Index].IsEmpty() ? TEXT("None") : *FString::Printf(TEXT("\"/Game/%s.%s_C\""), *Anims[Index], *Anims[Index])));
+			return TEXT("(") + FString::Join(Items, TEXT(",")) + TEXT(")");
+		};
+		Fixtures.Add({
+			TEXT("DA_ArrayFixture"),
+			[Entries](UPackage* Package) -> UObject*
+			{
+				UPreviewMeshCollection* Asset = NewObject<UPreviewMeshCollection>(Package, TEXT("DA_ArrayFixture"), RF_Public | RF_Standalone);
+				SetText(Asset, TEXT("SkeletalMeshes"), *Entries({TEXT("M0"), TEXT("M1"), TEXT("M2"), TEXT("M3")}, {TEXT(""), TEXT(""), TEXT(""), TEXT("")}));
+				return Asset;
+			},
+			[Entries](UObject* Asset, bool bOurs)
+			{
+				// Clean: different fields of element 0, ours element 1, theirs element 2 and a new element 4.
+				// Conflict: AnimBlueprint of element 3 only.
+				if (bOurs)
+					SetText(Asset, TEXT("SkeletalMeshes"), *Entries({TEXT("M0_Ours"), TEXT("M1_Ours"), TEXT("M2"), TEXT("M3")}, {TEXT(""), TEXT(""), TEXT(""), TEXT("ABP_Ours")}));
+				else
+					SetText(Asset, TEXT("SkeletalMeshes"), *Entries({TEXT("M0"), TEXT("M1"), TEXT("M2_Theirs"), TEXT("M3"), TEXT("M4")}, {TEXT("ABP_Theirs0"), TEXT(""), TEXT(""), TEXT("ABP_Theirs"), TEXT("")}));
+			},
+		});
+		Fixtures.Add({
+			TEXT("DA_ShiftFixture"),
+			[](UPackage* Package) -> UObject*
+			{
+				UPrimaryAssetLabel* Asset = NewObject<UPrimaryAssetLabel>(Package, TEXT("DA_ShiftFixture"), RF_Public | RF_Standalone);
+				SetText(Asset, TEXT("ExplicitAssets"), TEXT("(\"/Game/A.A\",\"/Game/B.B\",\"/Game/C.C\")"));
+				return Asset;
+			},
+			[](UObject* Asset, bool bOurs)
+			{
+				// Conflict: ours put an element in front of the others, so theirs' edit of the last one can't be matched by index.
+				SetText(Asset, TEXT("ExplicitAssets"), bOurs ? TEXT("(\"/Game/X.X\",\"/Game/A.A\",\"/Game/B.B\",\"/Game/C.C\")") : TEXT("(\"/Game/A.A\",\"/Game/B.B\",\"/Game/C2.C2\")"));
 			},
 		});
 		Fixtures.Add({
@@ -357,6 +401,9 @@ namespace
 
 		for (const FFixture& Fixture : Fixtures)
 		{
+			if (!Only.IsEmpty() && Only != Fixture.Name)
+				continue;
+
 			const FString PackageName = FString(TEXT("/Game/GBMFixtures/")) + Fixture.Name;
 			const FString BaseFile = FPaths::Combine(OutDir, FString(Fixture.Name) + TEXT("_Base.uasset"));
 			UObject* Base = Fixture.MakeBase(CreatePackage(*PackageName));
@@ -895,7 +942,11 @@ int32 UGitBlueprintMergeTestCaseCommandlet::Main(const FString& Params)
 		return ActorLoadCheck(Level, BaseFile, OursFile, TheirsFile);
 	}
 	if (FParse::Param(*Params, TEXT("DataFixtures")) && !OutDir.IsEmpty())
-		return WriteDataFixtures(OutDir);
+	{
+		FString Only;
+		FParse::Value(*Params, TEXT("Only="), Only);
+		return WriteDataFixtures(OutDir, Only);
+	}
 	if (FParse::Param(*Params, TEXT("BlueprintFixture")) && !OutDir.IsEmpty())
 		return WriteBlueprintFixture(OutDir);
 	if (FParse::Param(*Params, TEXT("WidgetFixture")) && !OutDir.IsEmpty())

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -139,6 +138,7 @@ namespace SourceGit.ViewModels
             _repo = repo;
             _owner = owner;
             _target = target;
+            _transaction = new Models.UnrealGitTransaction(repo.FullPath,target.Path,Native.OS.GitExecutable);
             _mode = mode;
             _assetName = System.IO.Path.GetFileName(target.Path);
 
@@ -173,6 +173,11 @@ namespace SourceGit.ViewModels
             }
             catch (Exception e)
             {
+                foreach (var step in Steps)
+                {
+                    if (step.IsRunning)
+                        End(step, UnrealMergeStepState.Failed, e.Message);
+                }
                 outcome = new UnrealMergeOutcome() { IsError = true, CanUseUnrealWindow = true, Message = $"Couldn't merge {_assetName}: {e.Message}" };
             }
             finally
@@ -189,7 +194,11 @@ namespace SourceGit.ViewModels
                 }
             }
 
-            if (outcome.Staged || outcome.IsError)
+            if (_guard != null && (outcome.Staged || outcome.IsError || _save.IsSkipped))
+                outcome.Message += $"\nBackup: {_guard.Backup}";
+            if (outcome.IsError && File.Exists(_lastLog))
+                outcome.Message += $"\nUnreal log: {_lastLog}";
+            if (outcome.Staged || outcome.IsError || _save.IsSkipped)
             {
                 _repo.SendNotification(outcome.Message, outcome.IsError);
                 App.RequestAttention();
@@ -204,6 +213,8 @@ namespace SourceGit.ViewModels
 
         public override void Terminate()
         {
+            if (!CanTerminate)
+                return;
             _terminated = true;
             try
             {
@@ -220,6 +231,26 @@ namespace SourceGit.ViewModels
         {
             // 1. The three versions, with real content (LFS is resolved by git's filters).
             Begin(_read, "Reading the conflicting versions from Git...");
+            var result = Models.UnrealBackup.CheckTarget(_repo.FullPath,
+                _target.Path.Replace('/',System.IO.Path.DirectorySeparatorChar));
+            if (Models.UnrealEngine.GuardedMerge)
+            {
+                if (_mode == Mode.UnrealWindow || !Models.UnrealEngine.SupportsMergePath(_target.Path))
+                    throw new IOException("Native -diff merge and map writes are unavailable in this preview.");
+                var error = Models.UnrealEngine.CompatibilityError(_target.Editor,_target.Plugin);
+                if (error != null) throw new IOException(error);
+            }
+            _guard = await Task.Run(() =>
+            {
+                var guard = new Models.UnrealMergeGuard(result, Native.OS.BasicDirectories.ConfigDir);
+                Models.UnrealBackup.Record(guard, result, _repo.FullPath);
+                return guard;
+            });
+            if (_terminated)
+                return Cancelled();
+            _conflict = await _transaction.ReadAsync();
+            if (_terminated)
+                return Cancelled();
             var stages = await new Commands.CheckoutConflictStages(_repo.FullPath, _target.Path).GetResultAsync();
             if (stages.Ours == null || stages.Theirs == null || stages.Base == null)
             {
@@ -231,20 +262,38 @@ namespace SourceGit.ViewModels
             Directory.CreateDirectory(tempDir);
             var name = System.IO.Path.GetFileNameWithoutExtension(_target.Path);
             var ext = System.IO.Path.GetExtension(_target.Path);
+            Directory.CreateDirectory(SessionDirectory);
             var files = new Revisions()
             {
                 // Unreal shows the text after '#' in the file name as the revision label.
                 Base = MoveTo(stages.Base, System.IO.Path.Combine(tempDir, $"{name}#Base{ext}")),
                 Ours = MoveTo(stages.Ours, System.IO.Path.Combine(tempDir, $"{name}#Ours{ext}")),
                 Theirs = MoveTo(stages.Theirs, System.IO.Path.Combine(tempDir, $"{name}#Theirs{ext}")),
-                Merged = System.IO.Path.Combine(tempDir, "Merged" + ext),
-                Report = System.IO.Path.Combine(tempDir, "report.json"),
+                Merged = System.IO.Path.Combine(SessionDirectory, "Candidate" + ext),
                 Result = System.IO.Path.Combine(_repo.FullPath, _target.Path),
             };
+            if (_terminated)
+                return Cancelled();
+            await Task.Run(() =>
+            {
+                foreach (var (revision, input) in new[] { ("Base", files.Base), ("Ours", files.Ours), ("Theirs", files.Theirs) })
+                {
+                    Models.UnrealMergeGuard.Validate(input);
+                    Models.UnrealBackup.KeepRevision(_guard, revision, input);
+                }
+            });
+            if (_terminated)
+                return Cancelled();
+            await VerifyConflictAsync();
             End(_read, UnrealMergeStepState.Done, string.Empty);
 
-            if (_mode == Mode.UnrealWindow)
+            if (_mode == Mode.UnrealWindow || ext.Equals(".umap", StringComparison.OrdinalIgnoreCase))
+            {
+                if (_mode == Mode.Auto)
+                    End(_analyze, UnrealMergeStepState.Skipped, "World packages require Unreal's native window.");
+                _decide.Title = "Merge in Unreal's merge window";
                 return await RunUnrealWindowAsync(files);
+            }
 
             // 2. Combine in the background; only conflicts need a person.
             if (_mode == Mode.Auto)
@@ -254,13 +303,6 @@ namespace SourceGit.ViewModels
                 if (_terminated)
                     return Cancelled();
 
-                if (report == null)
-                {
-                    End(_analyze, UnrealMergeStepState.Failed, "This asset type can't be merged automatically.");
-                    _decide.Title = "Merge in Unreal's merge window";
-                    return await RunUnrealWindowAsync(files);
-                }
-
                 var total = report.Summary.Ours + report.Summary.Theirs + report.Summary.Both;
                 var analysis = report.Conflicts.Count > 0
                     ? $"{total} change(s) combined, {report.Conflicts.Count} conflict(s) need you"
@@ -268,6 +310,9 @@ namespace SourceGit.ViewModels
                 if (report.Unsupported.Count > 0)
                     analysis += $", {report.Unsupported.Count} can't be merged automatically";
                 End(_analyze, UnrealMergeStepState.Done, analysis);
+                if (Models.UnrealEngine.GuardedMerge && report.Unsupported.Count > 0)
+                    return Error("This preview cannot safely combine every change. No file was staged. Review these differences in Unreal:\n" +
+                        string.Join("\n",report.Unsupported),report);
 
                 // MyGitGUI: even a clean merge opens the window, so the person sees what was combined before it is staged.
                 // Changes the plugin can't merge yet: the merge window lists them and lets the person leave them out.
@@ -284,12 +329,6 @@ namespace SourceGit.ViewModels
             var decided = await RunPluginAsync(files, true);
             if (_terminated)
                 return Cancelled();
-
-            if (decided == null)
-            {
-                End(_decide, UnrealMergeStepState.Failed, "Unreal closed unexpectedly");
-                return Error($"Unreal closed before the merge finished (log: {LogFile}).");
-            }
 
             if (!decided.Written)
             {
@@ -309,112 +348,156 @@ namespace SourceGit.ViewModels
                 };
             }
 
+            if (Models.UnrealEngine.GuardedMerge && (decided.Protocol != 2 || decided.LeftOut.Count > 0 ||
+                decided.Unsupported.Count > 0 || decided.Summary.Resolved != decided.Conflicts.Count))
+                throw new IOException("The review contains unsupported or incomplete changes. The candidate was kept for inspection.");
+            Models.UnrealMergeGuard.Validate(files.Merged);
+            Hint = "Reopening the saved package in a separate Unreal process...";
+            var candidateHash = await Task.Run(() => Models.UnrealMergeGuard.Hash(files.Merged));
+            await VerifyOutputAsync(files, decided.Protocol);
             End(_decide, UnrealMergeStepState.Done, $"{decided.Summary.Resolved} decision(s)");
-            return await StageAsync(files, decided);
+            return await StageAsync(files, decided, candidateHash);
         }
 
-        /// <summary>
-        ///     Our GitBlueprintMerge plugin: as a commandlet (no window) or as the merge window. Null when Unreal wrote
-        ///     no report, i.e. the plugin couldn't read the asset or Unreal stopped early.
-        /// </summary>
+        private string SessionDirectory => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_guard.Backup)!, "Merge");
+        private string Commandlet => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_target.Editor)!, "UnrealEditor-Cmd.exe");
+
+        private async Task<int> RunEditorAsync(string phase, string command, params string[] arguments)
+        {
+            var interactive = command == null;
+            var exe = interactive ? _target.Editor : Commandlet;
+            if (!File.Exists(exe))
+                throw new FileNotFoundException($"Unreal executable not found: {exe}");
+
+            _lastLog = System.IO.Path.Combine(SessionDirectory, phase + ".log");
+            var info = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = !interactive };
+            var args = info.ArgumentList;
+            args.Add(_target.Project);
+            args.Add(interactive ? "-GitBlueprintMergeUI" : "-run=" + command);
+            args.Add("-PLUGIN=" + _target.Plugin);
+            args.Add("-EnablePlugins=GitBlueprintMerge");
+            args.Add("-abslog=" + _lastLog);
+            args.Add("-nopause");
+            args.Add("-NoP4");
+            if (!interactive)
+            {
+                args.Add("-unattended");
+                args.Add("-nullrhi");
+                args.Add("-nosplash");
+            }
+            foreach (var arg in arguments)
+                args.Add(arg);
+
+            using var process = Process.Start(info) ?? throw new IOException("Could not start Unreal.");
+            _process = process;
+            try
+            {
+                await process.WaitForExitAsync();
+                if (Models.UnrealEngine.GuardedMerge && !_terminated && process.ExitCode == 0)
+                    await Task.Run(() => Models.UnrealMergeGuard.CheckEditorLog(_lastLog,_target.Plugin));
+                return process.ExitCode;
+            }
+            finally
+            {
+                _process = null;
+            }
+        }
+
         private async Task<Models.BlueprintMergeReport> RunPluginAsync(Revisions files, bool interactive)
         {
-            var exe = interactive ? _target.Editor : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_target.Editor)!, "UnrealEditor-Cmd.exe");
-            if (!File.Exists(exe))
-                return null;
-
-            if (File.Exists(files.Report))
-                File.Delete(files.Report);
-
-            var packageName = Models.UnrealEngine.GetPackageName(_target.Project, files.Result);
-            var args = new StringBuilder();
-            args.Append(_target.Project.Quoted())
-                .Append(interactive ? " -GitBlueprintMergeUI" : " -run=GitBlueprintMerge")
-                .Append($" -PLUGIN=\"{_target.Plugin}\" -EnablePlugins=GitBlueprintMerge")
-                .Append($" -Base=\"{files.Base}\" -Ours=\"{files.Ours}\" -Theirs=\"{files.Theirs}\"")
-                .Append($" -Report=\"{files.Report}\" -Output=\"{files.Merged}\"");
-            if (!string.IsNullOrEmpty(packageName))
-                args.Append($" -PackageName=\"{packageName}\"");
             if (interactive)
-                args.Append($" -OursLabel=\"{OursLabel}\" -TheirsLabel=\"{TheirsLabel}\"");
-            args.Append(interactive ? " -nopause" : " -unattended -nullrhi -nosplash -nopause");
-            args.Append($" -abslog=\"{LogFile}\"");
+                CanTerminate = false;
 
-            _process = Process.Start(new ProcessStartInfo(exe, args.ToString()) { UseShellExecute = false, CreateNoWindow = !interactive });
-            if (_process == null)
-                return null;
-
-            using (_process)
+            var phase = interactive ? "review" : "analysis";
+            var reportPath = System.IO.Path.Combine(SessionDirectory, phase + ".json");
+            var output = interactive ? files.Merged : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(files.Base)!, "Analysis.uasset");
+            var args = new List<string> { "-Base=" + files.Base, "-Ours=" + files.Ours, "-Theirs=" + files.Theirs,
+                "-Report=" + reportPath, "-Output=" + output };
+            var package = Models.UnrealEngine.GetPackageName(_target.Project, files.Result);
+            if (!string.IsNullOrEmpty(package))
+                args.Add("-PackageName=" + package);
+            if (interactive)
             {
-                await _process.WaitForExitAsync();
+                args.Add("-OursLabel=" + OursLabel);
+                args.Add("-TheirsLabel=" + TheirsLabel);
             }
-            _process = null;
 
-            // The exit code also counts unrelated project errors; the report is the source of truth.
-            if (!File.Exists(files.Report))
+            var code = await RunEditorAsync(phase, interactive ? null : "GitBlueprintMerge", args.ToArray());
+            if (_terminated)
                 return null;
 
-            await using var stream = File.OpenRead(files.Report);
-            return await JsonSerializer.DeserializeAsync(stream, JsonCodeGen.Default.BlueprintMergeReport);
+            return await Models.BlueprintMergeReport.ReadResultAsync(reportPath, output,
+                System.IO.Path.GetFileNameWithoutExtension(_target.Path), interactive, code, JsonCodeGen.Default.BlueprintMergeReport);
         }
 
-        /// <summary>
-        ///     Unreal's own merge window: shows the three versions, can keep only one side, saves into the working copy.
-        /// </summary>
+        private async Task VerifyOutputAsync(Revisions files, int protocol)
+        {
+            var code = protocol >= 2
+                ? await RunEditorAsync("validation", "GitBlueprintMerge", "-Validate=" + files.Merged, "-ExpectedAsset=" + System.IO.Path.GetFileNameWithoutExtension(_target.Path))
+                : await RunEditorAsync("validation", "GitBlueprintMergeTestCase", "-Dump=" + files.Merged);
+            if (code != 0)
+                throw new IOException($"Unreal could not validate the saved package (exit {code}). Nothing staged.");
+        }
+
         private async Task<UnrealMergeOutcome> RunUnrealWindowAsync(Revisions files)
         {
-            Begin(_decide, "Unreal's merge window is opening. It can only keep one side: choose Accept Source (theirs) or " +
-                "Accept Target (ours), then Finish Merge.");
+            Begin(_decide, "Finish the merge in Unreal. GitO will ask before replacing the working file.");
+            CanTerminate = false;
+            _save.Title = "Confirm the result and stage it";
+            await VerifyConflictAsync();
+            if (await Task.Run(_guard.Changed))
+                return Error("Asset changed during merge. Restart the merge.");
 
-            var before = GetFileStamp(files.Result);
-            var args = $"{_target.Project.Quoted()} -diff {files.Theirs.Quoted()} {files.Ours.Quoted()} {files.Base.Quoted()} {files.Result.Quoted()}";
-            _process = Process.Start(new ProcessStartInfo(_target.Editor, args) { UseShellExecute = false });
-            if (_process == null)
+            // UE 5.8 SetSourceFile requires the fourth path to exist. An empty destination
+            // distinguishes cancellation from a legitimate save identical to either side.
+            var destination = System.IO.Path.Combine(SessionDirectory, _assetName);
+            using (File.Open(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+            _lastLog = System.IO.Path.Combine(SessionDirectory, "native.log");
+            var info = new ProcessStartInfo(_target.Editor) { UseShellExecute = false };
+            foreach (var arg in new[] { _target.Project, "-abslog=" + _lastLog, "-diff", files.Theirs, files.Ours, files.Base, destination })
+                info.ArgumentList.Add(arg);
+            using var editor = Process.Start(info) ?? throw new IOException("Could not start Unreal Editor.");
+            await editor.WaitForExitAsync();
+            var digest = await Task.Run(() => Models.UnrealMergeGuard.NativeCandidate(editor.ExitCode, destination, _lastLog));
+            if (digest == null)
             {
-                End(_decide, UnrealMergeStepState.Failed, "Could not start Unreal");
-                return Error("Could not start Unreal Editor.");
+                End(_decide, UnrealMergeStepState.Skipped, "No result saved");
+                End(_save, UnrealMergeStepState.Skipped, "Nothing staged");
+                return new UnrealMergeOutcome { Message = "Unreal produced no merge result. The conflict remains open." };
             }
 
-            using (_process)
+            End(_decide, UnrealMergeStepState.Done, "Saved separately for review");
+            Begin(_save, "Waiting for confirmation...");
+            if (!await App.AskConfirmAsync($"Replace {_target.Path} with the result saved by Unreal and stage it?\n\n" +
+                $"GitO checked the package header only. Cancel keeps the conflict open and the result here:\n{destination}"))
             {
-                await _process.WaitForExitAsync();
-            }
-            _process = null;
-
-            if (_terminated)
-                return Cancelled();
-
-            if (GetFileStamp(files.Result) == before)
-            {
-                End(_decide, UnrealMergeStepState.Skipped, "Closed without saving");
-                return new UnrealMergeOutcome() { Message = "Unreal's merge window was closed without saving; nothing changed." };
+                End(_save, UnrealMergeStepState.Skipped, "Not approved");
+                return new UnrealMergeOutcome { Message = $"Nothing staged. Review the saved result at {destination}" };
             }
 
-            End(_decide, UnrealMergeStepState.Done, string.Empty);
-            Begin(_save, "Staging the result...");
-            await StageFileAsync();
+            await VerifyConflictAsync();
+            await Task.Run(() => _transaction.ApplyAsync(_guard, destination, digest, _conflict));
             End(_save, UnrealMergeStepState.Done, string.Empty);
-            return new UnrealMergeOutcome()
-            {
-                Staged = true,
-                Message = $"{_assetName} merged in Unreal's merge window and staged. Open it in Unreal to check it before you commit.",
-            };
+            return new UnrealMergeOutcome { Staged = true, Message = $"{_assetName} staged after confirmation. Review it in Unreal before committing." };
         }
 
-        private async Task<UnrealMergeOutcome> StageAsync(Revisions files, Models.BlueprintMergeReport report)
+        private async Task<UnrealMergeOutcome> StageAsync(Revisions files, Models.BlueprintMergeReport report, string candidateHash)
         {
             Begin(_save, "Writing the merged asset into your working copy and staging it...");
-            File.Copy(files.Merged, files.Result, true);
-            await StageFileAsync();
+            CanTerminate = false;
+            await VerifyConflictAsync();
+            var changes = ListChanges(report);
+            await Task.Run(() => _transaction.ApplyAsync(_guard, files.Merged, candidateHash, _conflict));
             End(_save, UnrealMergeStepState.Done, string.Empty);
 
             var summary = report.Summary;
-            var automatic = summary.Ours + summary.Theirs + summary.Both;
+            var automatic = Math.Max(0, summary.Ours + summary.Theirs + summary.Both - summary.Resolved);
             var message = new StringBuilder();
             message.Append(_assetName).Append(" merged and staged.");
             if (summary.Resolved > 0)
                 message.Append($"\n- You decided {summary.Resolved} conflict(s).");
-            message.Append($"\n- {automatic} change(s) combined automatically ({summary.Ours} from {OursLabel}, {summary.Theirs} from {TheirsLabel}, {summary.Both} on both).");
+            message.Append($"\n- {automatic} change(s) combined automatically.");
+            message.Append($"\n- Totals including your choices: {summary.Ours} from {OursLabel}, {summary.Theirs} from {TheirsLabel}, {summary.Both} on both.");
             if (report.EditedByHand)
                 message.Append("\n- You edited the result by hand and confirmed your edits.");
             if (report.LeftOut.Count > 0)
@@ -428,19 +511,15 @@ namespace SourceGit.ViewModels
             return new UnrealMergeOutcome()
             {
                 Staged = true,
-                Changes = ListChanges(report),
+                Changes = changes,
                 Message = message.ToString(),
             };
         }
 
-        private async Task StageFileAsync()
+        private async Task VerifyConflictAsync()
         {
-            var log = _repo.CreateLog("Merge Unreal asset");
-            var pathSpecFile = System.IO.Path.GetTempFileName();
-            await File.WriteAllLinesAsync(pathSpecFile, [_target.Path]);
-            await new Commands.Add(_repo.FullPath, pathSpecFile).Use(log).ExecAsync();
-            File.Delete(pathSpecFile);
-            log.Complete();
+            if (_conflict != await _transaction.ReadAsync())
+                throw new IOException("The Git conflict changed during merge. Refresh and restart.");
         }
 
         private UnrealMergeOutcome Error(string message, Models.BlueprintMergeReport report = null)
@@ -535,13 +614,7 @@ namespace SourceGit.ViewModels
             }
         }
 
-        private static (long, DateTime) GetFileStamp(string file)
-        {
-            var info = new FileInfo(file);
-            return info.Exists ? (info.Length, info.LastWriteTimeUtc) : (-1, DateTime.MinValue);
-        }
-
-        private static string LogFile => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MyGitGUI", "Unreal", "last-merge.log");
+        private string _lastLog;
 
         private class Revisions
         {
@@ -549,11 +622,11 @@ namespace SourceGit.ViewModels
             public string Ours { get; init; }
             public string Theirs { get; init; }
             public string Merged { get; init; }
-            public string Report { get; init; }
             public string Result { get; init; }
         }
 
         private readonly Repository _repo;
+        private readonly Models.UnrealGitTransaction _transaction;
         private readonly Conflict _owner;
         private readonly UnrealMergeTarget _target;
         private readonly Mode _mode;
@@ -567,5 +640,7 @@ namespace SourceGit.ViewModels
         private string _hint = string.Empty;
         private Process _process;
         private bool _terminated;
+        private string _conflict;
+        private Models.UnrealMergeGuard _guard;
     }
 }

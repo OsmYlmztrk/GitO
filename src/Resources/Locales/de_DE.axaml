@@ -1033,4 +1033,10 @@ $1, $2, … Werte der Eingabe-Steuerelemente</x:String>
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">Entfernen</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">Entsperren</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">JA</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">Branchnamen in der Seitenleiste wie im Commit-Graph einfärben</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">Konfliktradar aktivieren</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">Zeigt das Radar in der Seitenleiste an und prüft auf mögliche Dateikonflikte.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">Alle Commits</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">Konfliktradar</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">Warnt, wenn Teammitglieder Dateien, die Sie bearbeiten, auf kürzlich gepushten Branches ebenfalls geändert haben.</x:String>
 </ResourceDictionary>

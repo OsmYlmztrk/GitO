@@ -31,6 +31,17 @@ namespace GitBlueprintMerge
  *                                   animations, ...). Widget settings (inner/<widget>/<prop>, slot settings as
  *                                   inner/<widget>/Slot.<prop>) and widgets theirs added merge; the rest is listed
 	 */
+	/** A data asset array split into item/ facts, kept to put it back together when it can't be merged per element. */
+	struct FSplitArray
+	{
+		FString Whole;
+		FString Label;
+		TArray<FString> Elements;
+	};
+
+	/** Value of an item/ fact whose element is split into fields: the element only exists, its fields hold the values. */
+	inline const TCHAR* SplitElementValue = TEXT("<element>");
+
 	struct FSnapshot
 	{
 		TMap<FString, FString> Facts;
@@ -52,6 +63,10 @@ namespace GitBlueprintMerge
 
 		/** Facts that are compared but can't be taken from theirs yet (see AssetMerge.h). */
 		TSet<FString> Unmergeable;
+		TMap<FString, FString> LocalSignatures;
+
+		/** Data asset arrays split into elements, keyed by the array's "prop/<path>" (see AssetMerge.h). */
+		TMap<FString, FSplitArray> Arrays;
 	};
 
 	FSnapshot TakeSnapshot(const UBlueprint* Blueprint);

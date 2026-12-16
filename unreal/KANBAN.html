@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitO · Unreal Merge | İş panosu</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fa;color:#19253b;font:14px/1.5 "Segoe UI",sans-serif}main,nav{max-width:1800px;margin:auto;padding:0 3vw}header{background:#13243a;color:white}nav,.row,.tools,.head,.foot,.group{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{min-height:62px;padding-block:12px}nav b{font-size:19px;letter-spacing:-.5px}nav span{color:#aebfd3}nav a{color:#e1ecfc;font-size:13px;text-decoration:none}a:hover{text-decoration:underline}.push{margin-left:auto}.mark{background:#5de2bb;border-radius:8px;display:flex;align-items:end;gap:3px;padding:7px;width:31px;height:31px}.mark i{width:4px;height:100%;background:#123549;border-radius:3px}.mark i+i{height:56%}.mark i:last-child{height:80%}h1{font-size:clamp(26px,2.4vw,37px);letter-spacing:-1.3px;margin:0 0 4px}p{margin:0}.hero{padding:27px 0 20px}.muted,small,.foot{color:#576880}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #d2dae6;border-radius:8px;background:white;padding:8px 12px;max-width:100%}button,select{cursor:pointer}button:hover,select:hover{border-color:#6283b7}button.active,.primary{background:#144fca;color:white;border-color:#144fca}button:focus-visible,input:focus,select:focus,textarea:focus{outline:3px solid #88bbff}.metrics{min-width:244px}.bar{height:7px;background:#dfe6ef;border-radius:9px;overflow:hidden;margin-top:8px}.bar div{height:100%;background:#168a71}.alert{background:#fff1eb;border:1px solid #fad1bf;border-radius:12px;color:#8f3718;padding:13px 16px}.alert button{font-size:13px;color:#933612;border-color:#edc6b6}.tools{margin:20px 0 16px;gap:8px}.tools input{width:195px}.group{gap:5px}.group button{font-size:13px;padding:8px 11px}.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px;align-items:start}.lane{--c:#66758f;background:#eaeef4;border-radius:14px;padding:10px;min-height:260px;border:2px solid transparent}.lane.over{border-color:var(--c)}.head{padding:4px 3px 13px;font-weight:650;gap:7px;font-size:15px}.dot{background:var(--c);width:9px;height:9px;border-radius:50%}.count{background:#fff9;padding:1px 7px;border-radius:6px;font-size:12px;color:#50627a}.card{display:block;text-align:left;width:100%;box-shadow:0 2px 3px #16305007;border:1px solid #dce3ed;border-radius:10px;padding:13px;margin-bottom:9px;cursor:grab}.card:hover{border-color:var(--c);box-shadow:0 3px 12px #16305013}.card b{display:block;line-height:1.35;font-size:15px;margin:10px 0 7px}.card p{font-size:13px;color:#506077;overflow-wrap:anywhere}.card,.lane{overflow-wrap:anywhere}.card .row{gap:5px}.tag{background:#edf2fa;color:#40567b;border-radius:5px;font-size:11px;font-weight:650;padding:2px 6px}.p0{background:#ffe1dc;color:#a6281b}.p1{background:#fff0d5;color:#915308}.p2{background:#e7eeff;color:#345497}.foot{font-size:11px;margin-top:13px;justify-content:space-between;gap:4px}.empty{padding:20px 8px;text-align:center;color:#65758b;font-size:13px;border:1px dashed #bac6d8;border-radius:10px}footer{padding:20px 0 35px}dialog{border:0;border-radius:16px;padding:23px;width:min(530px,95vw);color:inherit}dialog::backdrop{background:#0c203579}dialog h2{margin:0}label{display:block;font-weight:600;font-size:13px;margin:14px 0}label>*{display:block;width:100%;margin-top:5px;font-weight:400;font-size:14px}textarea{min-height:86px;resize:vertical}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid label{margin:0}#notice{font-weight:600;color:#a12d22}#links{margin:13px 0}#links a{color:#144fca}#phasebar{margin-top:10px}#phasebar button{border:0;background:transparent;padding:4px 7px;color:#536784;font-size:12px}#phasebar button.active{background:#dae8ff;color:#154db4}#phasebar button:hover{text-decoration:underline}
+@media(max-width:1150px){.board{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}.push{margin-left:0}.hero{padding-top:18px}.tools input{width:100%}.metrics{width:100%}}@media(max-width:510px){.board{grid-template-columns:1fr}.lane{min-height:0}.grid{grid-template-columns:1fr}}@media print{.tools,nav,footer,.primary,.alert button{display:none}.board{grid-template-columns:repeat(3,1fr)}.card{break-inside:avoid}}
+</style>
+<header><nav><div class="mark"><i></i><i></i><i></i></div><b>GitO</b><span>/</span> Unreal Merge <a class="push" href="ROADMAP.md">Yol haritası ↗</a><a href="AI_MERGE.md">AI Merge planı ↗</a><a href="lab/RESULTS.md">Canlı test raporu ↗</a><a href="lab/MATRIX.md">Kabul listesi ↗</a></nav></header>
+<main>
+<section class="hero row"><div><h1>Unreal Merge panosu</h1><p class="muted">16 Aralık 2026 itibarıyla · UE 5.8 · Kaynak 0.2.0 · Dağıtılan paket 0.1.0</p></div><div class="metrics push"><div class="row"><b id="score"></b><small class="push">Tüm kartlar</small></div><div class="bar"><div id="fill"></div></div></div><button class="primary" id="add">＋ Kart ekle</button></section>
+<section class="alert row"><div><b id="warning"></b><p id="risks"></p></div><button id="critical" class="push">Kritik işleri göster</button></section>
+<div class="tools"><div class="group" id="quick"></div><input class="push" id="search" type="search" placeholder="Kart ara…" aria-label="Kart ara"><select id="phase" aria-label="Faz seç"></select><select id="priority" aria-label="Öncelik seç"></select><button id="clear">Sıfırla</button></div>
+<div class="row"><small id="num"></small><small class="push">Kartı düzenlemek için tıkla veya durumunu değiştirmek için sürükle.</small></div>
+<div id="phasebar" class="group"></div>
+<div id="board" class="board" style="margin-top:14px"></div>
+<footer><div class="row"><small id="save">Değişiklikler bu tarayıcıda saklanır. Proje dosyaları otomatik güncellenmez.</small><button id="export" class="push">JSON yedeği al</button><button id="import">Yedek yükle</button><input type="file" id="file" accept=".json" hidden></div><p id="notice" role="alert"></p><small>Faz yüzdeleri yerine tamamlanan kart sayısı gösterilir. Kartların iş yükü farklıdır. P0 kritik, P1 yüksek, P2 normal önceliktir.</small></footer>
+</main>
+<dialog id="modal"><form id="edit"><div class="row"><h2 id="heading"></h2><button type="button" class="push" id="close" aria-label="Kapat">✕</button></div>
+<label>Başlık<input id="name" required maxlength="150"></label>
+<div class="grid"><label>Durum<select id="state"></select></label><label>Faz<select id="ph"></select></label><label>Öncelik<select id="pr"></select></label><label>Çalışma türü<select id="kind"></select></label></div>
+<label>Durum ve kapsam<textarea id="desc" required></textarea></label>
+<label>Tamamlanma ölçütü<textarea id="accept"></textarea></label>
+<label>Notlar ve kanıtlar<textarea id="note" placeholder="Tarih, sonuç, hata veya ilgili dosya…"></textarea></label><div id="links"></div>
+<div class="row"><button type="button" id="remove">Kartı sil</button><button type="submit" class="primary push">Kaydet</button></div></form></dialog>
+<script>
+const names=['Planlandı','Devam ediyor','Test bekliyor','Engelli','Tamamlandı'],colors=['#63738a','#2c69d9','#bd7604','#c44534','#17816c'],phases=['Tüm fazlar','Veri güvenliği','Test altyapısı','Blueprint merge','Kullanıcı deneyimi','Asset kapsamı','Kararlılık'],types=['Geliştirme','Canlı test','Otomasyon','Belge','Dağıtım'],levels=['P0 · Kritik','P1 · Yüksek','P2 · Normal'];
+const refs=['ROADMAP.md','lab/RESULTS.md','lab/MATRIX.md','../src/ViewModels/UnrealMerge.cs','../src/Models/UnrealMergeGuard.cs','../src/Views/UnrealBackups.axaml','GitBlueprintMerge/Source/GitBlueprintMerge/Private/MergeSession.cpp','lab/regression.py','lab/prepare-client.ps1','build-plugin.ps1','../tests/UnrealMergeRegression/Program.cs','../src/Models/BlueprintMergeReport.cs','GitBlueprintMerge/Source/GitBlueprintMerge/Private/GitBlueprintMergeModule.cpp'];
+refs.push("lab/acceptance.py","GitBlueprintMerge/Source/GitBlueprintMerge/Private/BlueprintSnapshot.cpp","GitBlueprintMerge/Source/GitBlueprintMerge/Private/BlueprintMergeApply.cpp");
+const data=[
+[3,1,0,1,"Unreal kapanırken çöküyor","0.1.0 sonucu yazdıktan sonra dizi sınırı hatasıyla kapandı. GitO yine de stage etti.","Yeni DLL ile kaydetme ve iptali tekrarla. Normal kapanış hatasız olmalı. Hatalı çıkışta index ve dosya değişmemeli.",1],
+[3,1,0,1,"Dizi seçiminde iki değişiklik kayboluyor","Paketli DLL, Theirs seçilince M0_Ours ve M1_Ours referanslarını ezdi.","Yeni pakette dizi elemanlarını iki yönde yeniden oku. Bağımsız referanslar korunmalı.",1],
+[3,2,1,4,"Dağıtım paketini yenile","Paket hâlâ 0.1.0. İki kritik bulgu ve son kabul turu yayını bekletiyor.","Kritik sorunlar kapandıktan sonra temiz kurulum, AOT ve DLL kimliğini doğrula. Paket sürümünü kaydet.",2],
+[1,2,1,0,"Faz 2 · Sürüm doğrulaması","İzole derleme ve kontrol araçları hazır. Test turu kullanıcının isteğiyle sona bırakıldı.","Yeni GitO ve eklenti birlikte doğrulansın. Canlı sonuçları ve kalan riskleri rapora işle.",2],
+[0,2,1,4,"0.2.0 adayını derle","Son turda eklentiyi kurulu DLL’den ayrı hazırla.","BuildId, SHA-256 ve protokol 2 kayda alınmalı. Mevcut kurulum korunmalı.",9],
+[0,2,1,1,"Canlı kabul turunu tamamla","Karma kararlar, iptal, elle düzenleme, PIE ve gerçek bağımlılıklar.","Her eylem için çıkış kodu, süre, önceki ve sonraki index ile sonuç değerlerini kaydet.",2],
+[0,1,1,1,"Disk ve LFS hatalarını canlandır","Yetersiz alan, izin, bozuk paket, eksik LFS nesnesi ve kilitli index.","Dosya kaybı veya yanlış başarı bildirimi olmamalı. Önceki sürüme dönüşü göster.",2],
+[0,3,1,0,"Sessiz kayıpları görünür yap","Yerel değişkenler, kalıtılan bileşen ayarları ve Timeline riskleri.","Birleştirilemeyen değişiklikler kullanıcı kararından önce listelensin.",0],
+[0,3,1,0,"Üç eksik Blueprint alanını birleştir","Önce fonksiyon içi değişkenler, ardından bileşen ayarları ve Timeline.","Her alan için bağımsız değişiklik ve çakışma senaryoları geçmeli.",0],
+[0,3,1,0,"Grafik ve referans bütünlüğü","Önceki kopyalama denemesinde üç düğümden ikisi kopyalandı.","Node, pin, bağlantı, işlev, makro, Event Graph, yeniden adlandırma ve silme sonrası kalan referansları kontrol et.",1],
+[0,4,2,0,"Karşılaştırma görünümünü geliştir","Base, Ours, Theirs ve Result görünümünü iyileştir.","Seçili çatışmaya odaklanma, renkler ve canlı önizleme tutarlı çalışmalı.",0],
+[0,4,2,0,"Karar geçmişi ve geri alma","Tekil ve toplu seçimleri, geri almayı ve yinelemeyi bir araya getir.","Geri alınan kararın sonuç önizlemesi güncellensin.",0],
+[0,4,2,0,"Kurulum ve hata açıklamaları","Eklenti uyumu, LFS ve depo ayarları arayüzde anlaşılır olsun.","Sorun, etkisi ve uygulanabilir çözüm birlikte gösterilsin.",0],
+[0,5,2,0,"Sürüm ve asset kapsamını genişlet","Yeni UE sürümleri, Material Graph, Level ve World Partition.","Mevcut tipleri temiz kurulumda doğrula. Yeni tiplerin sınırlarını destek matrisine yaz.",0],
+[0,5,1,0,"Add/Add ve Modify/Delete","Şimdiki akış iki tarafın da düzenlediği dosyalara odaklanıyor.","Eksik Base veya silinen taraf için açık karar ve iptal yolu sun.",0],
+[0,6,2,0,"Performans ve çoklu dosya kuyruğu","Açık editörü kullanma, büyük Blueprint ve toplu işlemler.","Başlatma sürelerini ölç. Kuyrukta bir hata diğer dosyaları etkilememeli.",0],
+[0,6,2,0,"Çökme sonrası kurtarma ve CI/CD","Kurtarma, paketleme ve kullanıcı kılavuzlarını tamamla.","Yarım kalan işlem güvenle ele alınsın. Tekrarlanabilir paketleme ve kılavuzlar hazır olsun.",0],
+[2,1,0,0,"Hatalı çıkışta stage işlemini durdur","Çıkış kodu kontrolü ve oturuma özel loglar kodlandı.","Çökmede aday ve loglar kalsın. Çalışma dosyasıyla Git index’i değişmesin.",3],
+[2,1,0,0,"Bellek ve kapanış düzenlemesi","C++ tarafında nesne ömrü ve oturum temizliği değiştirildi.","Kaydetme, iptal ve pencereyi kapatma art arda hatasız çalışmalı.",12],
+[2,1,0,0,"Dizi kararlarını koru","Eski riskli raporlar engelleniyor. Yeni kod dizi değerlerini karşılaştırıyor.","Bağımsız düzenlemeler korunmalı. Tüm dizi değişiyorsa seçimden önce uyarı görünmeli.",6],
+[2,1,1,0,"Paketi yeniden aç ve doğrula","Rapor, dosya başlığı, ad, derleme ve SHA-256 kontrolleri eklendi.","Yanlış ad, bozuk çıktı, açık çatışma veya değişmiş aday stage edilmemeli.",11],
+[2,1,1,0,"Atomik kayıt ve geri dönüş","Git hatası, dış düzenleme ve index değişikliği için korumalar eklendi.","Kilitli index geri dönüşü ve eşzamanlı dosya değişikliğini yeni sürümde doğrula.",4],
+[2,1,1,0,"Yerleşik Unreal için ayrı çıktı","GitO, çalışma dosyasını değiştirmeden önce onay istiyor.","Boş sonuç ve iptalde hiçbir şey yazılmamalı. Onay sonrası yalnızca hedef stage edilmeli.",3],
+[2,1,1,0,"UE Backups ekranı","Base, Ours ve Theirs saklanıyor. Geri yükleme yeni yedek oluşturuyor.","More → UE Backups ekranında doğru depoyu göster. LFS metnini listeleme. Index aynı kalmalı.",5],
+[2,2,1,2,"26 senaryolu regresyon akışı","Sekiz asset için üçer koşul ve iki ek olumsuz senaryo yazıldı.","Yeni bir Git LFS deposunda 24 stage doğrulansın. Tüm sonuçlar JSON ve Markdown olarak üretilsin.",7],
+[2,2,1,2,"İzole GitO istemcisi","Ayrı data klasörüyle paket kopyası hazırlayan betik yazıldı.","Aday DLL ile kopyanın özeti aynı olmalı. Kurulu uygulama değişmemeli.",8],
+[4,2,1,0,"C++ kaynakları projeye alındı","MyNewGitGUI kaynakları ve izole derleme betiği projede.","Kaynak aktarımı tamamlandı. Yeni DLL’in derlenmesi ayrı karttır.",9],
+[4,2,1,2,"Gerçek MergeLab demosu kuruldu","UE 5.8 haritası, sekiz asset, 24 paket ve Git LFS dalları oluşturuldu.","İlk demo çalıştı ve sekiz gerçek Git çatışması üretildi.",1],
+[4,1,1,1,"İlk Blueprint canlı testi","0.1.0 sonucunda Health 150, ışık 2000 ve BeginPlay yeniden okundu.","PIE mesajları ve çökme kayıtları saklandı. Hatalar bağımsız kartlarda izleniyor.",1],
+[4,1,1,2,"İlk Git güvenlik kontrolleri","Önceki istemcide kilitli index, yedek ve dış değişiklik denendi.","İlk çalışmanın sonucu kayıtlı. Sonraki kod değişiklikleri yeniden test edilecek.",1],
+[4,2,2,3,"Destek matrisi ve ilk rapor","Senaryolar, beklenen değerler ve canlı kabul listesi yazıldı.","Rapor ve kabul listesi proje içinde erişilebilir.",2]
+];
+const $=id=>document.getElementById(id), key="gito.unreal.kanban.v1";
+let cards=data.map(([state,phase,pr,kind,name,desc,accept,ref],i)=>({state,phase,pr,kind,name,desc,accept,ref,id:i+1,note:""})), next=cards.length+1,editing,mode=0,drag;
+// Apply project updates per field. Keep user notes, custom cards, deletions and moved cards.
+const originals=cards.map(c=>({...c}));
+const updates=[
+ [4,{state:2,desc:"Otomasyon ve canlı kanıt denetimi kodlandı. Derleme, AOT ve canlı kabul son turda."}],
+ [8,{state:2,ref:14,desc:"Yerel değişkenler, kalıtılan bileşen ayarları ve Timeline eğrileri karşılaştırılıyor. Canlı doğrulama bekliyor."}],
+ [9,{state:1,ref:15,desc:"Fonksiyon yerelleri için GUID tabanlı uygulama eklendi. Bileşen ve Timeline kapsamı genişletiliyor."}]
+];
+const additions=[
+ ["proof",2,2,1,2,"Paket ve canlı kanıt eşleştirmesi","DLL, istemci, rapor ve dokuz kabul kaydını aynı çalıştırmaya bağlayan denetim yazıldı.","Eksik kanıtta pending, kimlik uyuşmazlığında blocked olmalı. Dağıtım otomatik başlamamalı.",13],
+ ["locals",2,3,1,0,"Fonksiyon yerellerini ayrı birleştir","Mevcut fonksiyonun imzası değiştiğinde yerel değişken listesi korunuyor. Ekleme, silme ve varsayılan değer kararları GUID ile uygulanıyor.","Bağımsız düzenlemeleri ve isim çakışmasını dene. Derlemeden ve yeniden açmadan sonra değerleri karşılaştır.",15],
+ ["override",2,3,1,0,"Kalıtılan bileşen ayarlarını uygula","Eşleşen şablonların düzenlenebilir sayı, seçenek ve açma-kapama ayarları ayrı uygulanıyor.","Üst sınıfı değiştirmeden iki farklı alanı koru. Eksik şablonda işlemi engelle.",14],
+ ["timeline",1,3,1,0,"Timeline ayarlarını ve eğrileri birleştir","Tekil ayarlar için uygulama kodu hazır. İz ve eğri anahtarları karşılaştırılıyor, henüz birleştirilemiyor.","İki farklı ayarı koru. Desteklenmeyen eğri değişikliklerini açıkça göster.",14]
+];
+const aiRef=refs.push("AI_MERGE.md")-1;
+const aiTasks=[
+ ["01",1,1,0,"Karar planını doğrula","Kararları girdi hash’lerine, protokole ve kararlı kimliklere bağla.","Geçersiz, eksik veya yinelenen seçimde hiçbir dosya değişmemeli."],
+ ["02",2,1,0,"Merge çekirdeğini GUI’den ayır","Bağımsız CLI üzerinden durum, yetenek ve çatışmaları JSON olarak sun.","Desktop kapalıyken LFS ve eklenti sorunları tanılanabilmeli."],
+ ["03",2,1,0,"Kalıcı oturum ve kurtarma","Uzun işleri bağımsız süreçte yürüt. Her çalışma ağacında tek yazıcı kullan.","Terminal kapanınca işlem korunmalı. Dış değişiklikte geri alma durmalı."],
+ ["04",3,1,0,"Blueprint kararlarını CLI ile uygula","Otomatik değişiklikleri, karar gruplarını ve desteklenmeyen alanları ayır.","Toplu seçimlerle aday üret. Önizleme dosyayı ve index’i değiştirmemeli."],
+ ["05",3,1,1,"Blueprint çözümünü uçtan uca sına","Gerçek LFS çatışmasını GUI kapalıyken çöz ve adayı Unreal’da yeniden aç.","Derleme ve değer kontrolleri geçince yalnızca hedef dosya stage edilmeli."],
+ ["06",4,1,0,"AI oturumunu canlı izle","Paneli kalıcı işlem günlüğüne bağla. Aşamaları ve kararları göster.","İşlem ortasında GUI’yi kapatıp aç. Kayıp veya yinelenen olay olmamalı."],
+ ["07",4,1,0,"Kararları Git geçmişiyle incele","İlgili commit’leri, üç sürümü, sonucu ve karar gerekçesini göster.","Belirsiz karar kullanıcıya bırakılmalı. Eski oturum yeni kararı ezmemeli."],
+ ["08",5,1,1,"Asset desteğini işlem bazında doğrula","Mevcut matrise AI okuma, uygulama ve doğrulama sonuçları ekle.","Add/Add ve Modify/Delete ayrılmalı. Doğrulanmamış işlem otomatik uygulanmamalı."],
+ ["09",5,1,0,"OFPA sahne çatışmalarını raporla","Harici actor dosyalarını sahneye göre grupla. GUID ve property değerlerini JSON ile aktar.","Aynı adlı actor’lar ayrılmalı, silme ve düzenleme açıkça görünmeli."],
+ ["10",5,1,0,"Sahne kararlarını izole kopyada uygula","OFPA adaylarını aynı paket yollarında üret ve yeniden aç.","Işığın rengi ve yoğunluğu birlikte korunmalı. Eksik bileşende stage durmalı."],
+ ["11",5,2,0,"Tek paketli .umap desteğini araştır","World yükleme, actor eşleştirme ve referans bütünlüğünü sına.","Destek sınırını belgele. Güvenli olmayan senaryoyu Unreal penceresine yönlendir."],
+ ["12",6,1,2,"Kesinti ve ölçek testlerini otomatikleştir","Çoklu paket, AOT, kilitli index ve eşzamanlı Git işlemlerini test et.","İlk yazım ile stage arasında süreci kes. Devam ve geri alma dış değişikliği korumalı."],
+ ["13",6,2,3,"Ajan kılavuzu ve MCP erişimi","CLI örneklerini skill olarak sun. İsteğe bağlı MCP aynı çekirdeği kullansın.","Yeni ajan MCP olmadan da önceki oturumu okuyup devam edebilmeli."]
+];
+const previewRef=refs.push("TEAM_PREVIEW.md")-1;
+function projectUpdate(previous=0){
+ updateThroughSeven(previous);
+ if(previous>=8)return;
+ const prev=new Map([
+  [4,updates.find(([id])=>id===4)[1].desc],
+  [6,"PIE ve AOT geri yükleme geçti. Yerleşik araçta kayıt hatası var. Son istemciyle tek tur ve proje bağımlılıkları bekliyor."],
+  ["ai-02","CLI şema 1 ile tanılama, analiz ve doğrulanmış önizleme çalışıyor. Ortak uygulama ve stage akışı bekliyor."]
+ ]);
+ const patches=[
+  [3,3,1,"1.0.1 Team Preview 1 ayrı ZIP olarak hazır. Genel dağıtım ve kurulu eklenti değişmedi. Tam kabul için yerleşik araç ve proje bağımlılıkları açık."],
+  [4,2,4,"AOT istemcisi ve 0.2.0 eklentisiyle 26 senaryo, 67 Unreal çağrısı ve 3 pencere kapanışı doğrulandı. Sınırlar lab/RESULTS.md içinde."],
+  [6,1,1,"Ekip sürümünün masaüstü, CLI, kurtarma ve PIE kontrolleri geçti. Proje bağımlılıkları ile UE yerleşik merge için genel sürüm kabulü açık."],
+  [13,0,1,"BuildId ve sürüm uyumsuzlukları arayüzde açıklanıyor. CLI doctor yerel LFS nesnelerini tarıyor. Ayrıntılı LFS tanılaması henüz arayüzde yok."],
+  [18,2,4,"Hatalı çıkış kodları, yazılı aday ve raporla denendi. Diskteki dosya ve index değişmedi."],
+  [20,2,4,"İki yönlü dizi ve kayan indis testleri geçti. Bağımsız referanslar ve tüm dizi uyarısı doğrulandı."],
+  [21,2,4,"Yanlış ad, bozuk paket, eksik karar ve değişen aday reddedildi. Karma Blueprint tekrar açıldı ve 19 değişiklik okundu."],
+  [22,2,4,"Windows kilitleri, kısmi yazma ve dış düzenleme testleri geçti. Özel index yayımlanmadan önce LFS işaretçisi denetleniyor."],
+  ["ai-02",1,4,"İstemciler aynı kayıt ve index doğrulamasını kullanıyor. CLI masaüstü kapalıyken sürüm, BuildId ve eksik LFS nesnelerini raporluyor."],
+  ["ai-03",0,4,"Kalıcı olaylar, bağımsız işlem ve tek yazıcı kilidi var. Stage öncesi süreç kesildi. Kurtarma dışarıdan gelen değişikliği korudu."],
+  ["ai-04",0,4,"16 otomatik değişiklik ve üç karma karar ayrı önizlendi. Beş olumsuz plan reddedildi."],
+  ["ai-05",0,4,"Ayrı LFS klonunda onaylanan aday derlendi ve 19 değer doğrulandı. Diğer yedi çatışma ve önceden staged dosya korundu."],
+  ["ai-06",0,4,"More → AI Merge uygulama kapatılıp açıldığında kararları, aşamaları, yedeği ve sonucu günlüğe göre gösteriyor."],
+  ["ai-12",0,1,"cli_release.py gerçek özel index yazımı sırasında süreci kesiyor. Dokunulmamış ve dışarıdan değişmiş hedefler sınandı. Büyük proje ölçümleri bekliyor."]
+ ];
+ for(const [key,from,to,desc] of patches){
+  const ai=typeof key==="string";
+  const c=cards.find(x=>ai?x.slug===key:x.id===key);
+  if(!c)continue;
+  const t=ai?aiTasks.find(x=>x[0]===key.slice(3)):null;
+  const name=ai?"AI-"+t[0]+" · "+t[4]:originals[key-1].name;
+  const old=prev.get(key)??(ai?t[5]:originals[key-1].desc);
+  if(c.name===name && c.state===from && c.desc===old){c.state=to;c.desc=desc}
+ }
+ const proof=cards.find(c=>c.slug==="proof");
+ const seed=additions.find(a=>a[0]==="proof");
+ if(proof && seed && proof.name===seed[5] && proof.desc===seed[6] && proof.state===2){
+  proof.state=4;
+  proof.desc="AOT kimliği eklendi. Ayrı kanıt klasöründe eksik kayıt pending, değişen istemci kimliği blocked verdi.";
+ }
+ if(!cards.some(c=>c.slug==="team-preview-1"))cards.push({
+  id:next++,slug:"team-preview-1",name:"GitO 1.0.1 · Team Preview 1",phase:2,kind:4,pr:1,state:4,
+  desc:"Win x64 taşınabilir ZIP, GitO.exe, CLI ve UE 5.8 eklentisi. Ekip kılavuzunu açıp önce test klonunda deneyin.",
+  accept:"ZIP temiz klasörde açılmalı. Dosya özetleri ve BuildId eşleşmeli. Kurulu sürüm korunmalı.",
+  note:"artifacts/GitO-1.0.1-preview.1-win-x64.zip",ref:previewRef
+ });
+}
+function updateThroughSeven(previous){
+ updateThroughSix(previous);
+ if(previous>=7)return;
+ for(const [key,from,to,old,desc] of [
+  [6,1,1,"Kapanış ve dizi kontrolleri geçti. Kalan canlı kabul kayıtlarını aynı sürümle tamamla.","PIE ve AOT geri yükleme geçti. Yerleşik araçta kayıt hatası var. Son istemciyle tek tur ve proje bağımlılıkları bekliyor."],
+  [7,1,4,"Eksik LFS nesnesi, kilitli hedef, kilitli index ve eşzamanlı değişiklik sınandı. Disk doluluğu ve izin senaryoları bekliyor.","Gerçek LFS, kilitler ve Windows salt okunur hedef sınandı. Kısmi yazma sonrası disk dolu ve izin hataları simüle edildi."],
+  [23,2,3,originals[22].desc,"UE 5.8 Accept Source çöktü. Finish Merge sıfır kodla kayıt hatası verdi. GitO iki sonucu da engelledi. Temiz adayda canlı onay ve ret bekliyor."],
+  [24,2,4,originals[23].desc,"AOT ekranında depo ve LFS filtreleri, yeni yedek, geri yüklenen SHA-256 ve değişmemiş index doğrulandı."],
+  ["ai-01",1,4,"Grup ve seçim doğrulaması UE 5.8 üzerinde sınandı. Girdi hash’leri, protokol ve kararlı karar kimlikleriyle eşleme bekliyor.","On girdi, kararlı kimlikler, beş geçersiz plan ve ters sırayla karma kararlar doğrulandı."],
+  ["ai-02",0,1,aiTasks[1][5],"CLI şema 1 ile tanılama, analiz ve doğrulanmış önizleme çalışıyor. Ortak uygulama ve stage akışı bekliyor."]
+ ]){
+  const c=cards.find(x=>typeof key==="number"?x.id===key:x.slug===key);
+  const name=typeof key==="number"?originals[key-1].name:"AI-"+key.slice(3)+" · "+aiTasks[Number(key.slice(3))-1][4];
+  if(c?.name===name && c.desc===old && c.state===from){c.state=to;c.desc=desc}
+ }
+}
+function updateThroughSix(previous){
+ updateThroughFive(previous);
+ if(previous>=6)return;
+ for(const [id,state,desc] of [
+  [1,4,"0.2.0 ile karma seçim, iptal ve X kapanışı temiz. Önceki çökme tekrarlanmadı. AOT istemcisinde yalnız hedef paket stage edildi."],
+  [2,4,"0.2.0 adayında her iki seçimden sonra M0_Ours ve M1_Ours korundu. Eski dağıtım paketi henüz yenilenmedi."],
+  [6,1,"Kapanış ve dizi kontrolleri geçti. Kalan canlı kabul kayıtlarını aynı sürümle tamamla."],
+  [7,1,"Eksik LFS nesnesi, kilitli hedef, kilitli index ve eşzamanlı değişiklik sınandı. Disk doluluğu ve izin senaryoları bekliyor."],
+  [19,4,"UE 5.8 ile iptal, karma kayıt ve pencereyi kapatma çıkış kodu 0. Günlükler lab/RESULTS.md içinde."],
+  [25,4,"Sekiz asset ve iki olumsuz senaryo geçti. 67 Unreal çağrısı ve 24 Git LFS kaydı doğrulandı."],
+  [26,4,"İzole istemcide eklenti özeti doğrulandı. AOT testi ayrı bir taşınabilir klasörde yapıldı."]
+ ]){
+  const card=cards.find(c=>c.id===id),base=originals[id-1];
+  if(!card || card.name!==base.name)continue;
+  if(card.state===base.state)card.state=state;
+  if(card.desc===base.desc)card.desc=desc;
+ }
+}
+function updateThroughFive(previous){
+ updateLegacy(previous);
+ if(previous<4)for(const [code,phase,pr,kind,title,desc,accept] of aiTasks){
+  const slug="ai-"+code;
+  if(!cards.some(c=>c.slug===slug))cards.push({slug,state:0,phase,pr,kind,name:"AI-"+code+" · "+title,desc,accept,ref:aiRef,id:next++,note:""})
+ }
+ if(previous>=5)return;
+ const build=cards.find(c=>c.id===5 && c.name===originals[4].name);
+ if(build?.state===0)build.state=4;
+ if(build?.desc===originals[4].desc)build.desc="İzole 0.2.0 adayı derlendi. UE 5.8 BuildId 55116800, protokol 2. DLL özeti ve test kayıtları lab/RESULTS.md içinde. Kurulum değişmedi.";
+ const plan=cards.find(c=>c.slug==="ai-01");
+ if(plan?.state===0)plan.state=1;
+ if(plan?.desc===aiTasks[0][5])plan.desc="Grup ve seçim doğrulaması UE 5.8 üzerinde sınandı. Girdi hash’leri, protokol ve kararlı karar kimlikleriyle eşleme bekliyor.";
+}
+function updateLegacy(previous){
+ if(previous>=3)return;
+ if(previous===2){
+  for(let [slug,oldState,oldDesc] of [["override",1,"Mevcut şablonlarda güvenle kopyalanabilen alanları ayır."],["timeline",0,"Gömülü eğriler karşılaştırılıyor. Ayarları ve anahtarları ayrı ele al."]]){
+   let c=cards.find(x=>x.slug===slug), row=additions.find(x=>x[0]===slug);
+   if(c && c.state===oldState)c.state=row[1];
+   if(c && c.desc===oldDesc)c.desc=row[6]
+  }
+  return
+ }
+ if(previous===1)originals[7].state=1;
+ for(let [id,patch] of updates){
+  let card=cards.find(x=>x.id===id),before=originals[id-1];
+  if(card)for(let [field,value] of Object.entries(patch))if(card[field]===before[field])card[field]=value
+ }
+ for(let [slug,state,phase,pr,kind,name,desc,accept,ref] of additions){
+  if(!(previous===1 && slug==="proof") && !cards.some(x=>x.slug===slug))cards.push({slug,state,phase,pr,kind,name,desc,accept,ref,id:next++,note:""})
+ }
+}
+const el=(tag,cls,txt)=>{let n=document.createElement(tag);n.className=cls;n.textContent=txt;return n};
+function read(raw){
+ let v=JSON.parse(raw);
+ if(!v||v.version!==1||!Array.isArray(v.cards)||v.cards.length>5000)throw Error();
+ let ids=new Set();
+ for(let c of v.cards){
+ if(!Number.isSafeInteger(c.id)||c.id<1||ids.has(c.id)||![c.state,c.phase,c.pr,c.kind,c.ref].every(Number.isInteger)||!names[c.state]||!phases[c.phase]||!c.phase||!levels[c.pr]||!types[c.kind]||!refs[c.ref]||![c.name,c.desc,c.accept,c.note].every(t=>typeof t==="string"))throw Error();
+ ids.add(c.id)}
+ cards=v.cards;next=Math.max(31,...ids)+1;projectUpdate(v.revision)
+}
+const json=()=>JSON.stringify({version:1,revision:8,cards},null,2);
+projectUpdate();
+try{let cached=localStorage.getItem(key);if(cached)read(cached)}catch{$('notice').textContent="Yerel kayıt okunamadı. Başlangıç panosu gösteriliyor."}
+function save(){try{localStorage.setItem(key,json());$('save').textContent="Bu tarayıcıya kaydedildi · "+new Date().toLocaleString("tr-TR")+". Başka cihaz için JSON yedeği al.";$('notice').textContent=""}catch{$('notice').textContent="Yerel kayıt kapalı. Kapatmadan önce JSON yedeği al."}render()}
+function options(id,arr,off=0){arr.forEach((t,i)=>$(id).add(new Option(t,i+off)))}
+let phaseNames=phases.slice(1).map((v,i)=>"Faz "+(i+1)+" · "+v);
+options("phase",["Tüm fazlar",...phaseNames]);options("ph",phaseNames,1);options("priority",["Tüm öncelikler",...levels],-1);options("state",names);options("pr",levels);options("kind",types);
+const lower=s=>s.toLocaleLowerCase('tr-TR').replaceAll('ı','i');
+function edit(c){
+ editing=c?.id;
+ $('heading').textContent=c?"UE-"+String(c.id).padStart(2,'0'):"Yeni kart";
+ $('remove').hidden=!c;
+ let v=c||{state:0,phase:+$('phase').value||2,pr:1,kind:0,name:"",desc:"",accept:"",note:""};
+ for(let k of ['state','pr','kind','name','desc','accept','note'])$(k).value=v[k];
+ $('ph').value=v.phase;$('links').replaceChildren();
+ if(c){let a=el('a','',refs[c.ref].split('/').pop()+" ↗");a.href=refs[c.ref];a.target="_blank";a.rel="noopener";$('links').append(a)}
+ $('modal').showModal()
+}
+function render(){
+ let done=cards.filter(c=>c.state===4).length;
+ $('score').textContent=done+" / "+cards.length+" tamamlandı";$('fill').style.width=(100*done/(cards.length||1))+"%";
+ let blockers=cards.filter(c=>c.pr===0&&c.state!==4);
+ let risks=blockers.filter(c=>c.state===3);
+ $('warning').textContent=risks.length?risks.length+" kritik engel · Yayın beklemede":blockers.length?"Kritik işler açık":"Açık kritik kart yok";
+ $('risks').textContent=risks.length?risks.map(c=>c.name).join("  •  "):"Dağıtımdan önce canlı kabul listesini kontrol et.";
+ $('quick').replaceChildren();
+ ["Tümü","Açık işler","Son test turu","AI Merge"].forEach((t,i)=>{let b=el('button',mode===i?'active':'',t);b.onclick=()=>{mode=i;render()};$('quick').append(b)});
+ $('phasebar').replaceChildren();
+ phaseNames.forEach((v,i)=>{let list=cards.filter(c=>c.phase===i+1);let b=el('button',+$('phase').value===i+1?'active':'',"Faz "+(i+1)+" · "+list.filter(c=>c.state===4).length+"/"+list.length);b.title=v;b.onclick=()=>{$('phase').value=+$('phase').value===i+1?0:i+1;render()};$('phasebar').append(b)});
+ let q=lower($('search').value.trim()),ph=+$('phase').value,pr=+$('priority').value;
+ let shown=cards.filter(c=>(!ph||c.phase===ph)&&(pr<0||c.pr===pr)&&(mode===3?c.ref===aiRef:!mode||c.state!==4&&(mode===1||c.state===2||[1,2,4].includes(c.kind)))&&lower([c.name,c.desc,c.accept,c.note,types[c.kind],"UE-"+String(c.id).padStart(2,"0")].join(" ")).includes(q));
+ $('num').textContent=shown.length+" kart gösteriliyor";$('board').replaceChildren();
+ names.forEach((title,i)=>{
+ let lane=el('section','lane','');lane.style.setProperty('--c',colors[i]);
+ let set=shown.filter(c=>c.state===i).sort((a,b)=>a.pr-b.pr||a.id-b.id);
+ let head=el('div','head','');head.append(el('span','dot',''),title,el('span','count',set.length));lane.append(head);
+ lane.ondragover=e=>{if(drag){e.preventDefault();lane.classList.add("over")}};
+ lane.ondragleave=e=>{if(!lane.contains(e.relatedTarget))lane.classList.remove("over")};
+ lane.ondrop=e=>{e.preventDefault();let c=cards.find(x=>x.id===drag);if(c){c.state=i;drag=null;save()}};
+ if(!set.length)lane.append(el('div','empty','Bu görünümde kart yok'));
+ set.forEach(c=>{
+ let b=el('button','card','');b.draggable=true;
+ let row=el('div','row','');row.append(el("span","tag p"+c.pr,"P"+c.pr),el('span','tag',"Faz "+c.phase),el('small','push',"UE-"+String(c.id).padStart(2,'0')));
+ let foot=el('div','foot','');foot.append(types[c.kind],c.note?"Not var ↗":"Ayrıntılar ↗");
+ b.append(row,el('b','',c.name),el('p','',c.desc),foot);
+ b.onclick=()=>edit(c);b.ondragstart=e=>{drag=c.id;e.dataTransfer.setData('text/plain',String(drag));e.dataTransfer.effectAllowed='move'};
+ b.ondragend=()=>{drag=null;document.querySelectorAll('.over').forEach(n=>n.classList.remove('over'))};lane.append(b)
+ });$('board').append(lane)
+ })
+}
+function clear(){mode=0;$('search').value="";$('phase').value=0;$('priority').value=-1}
+$('critical').onclick=()=>{clear();mode=1;$('priority').value=0;render()};
+$('clear').onclick=()=>{clear();render()};
+$('search').oninput=$('phase').onchange=$('priority').onchange=render;
+$('add').onclick=()=>edit(null);$('close').onclick=()=>$('modal').close();
+$('edit').onsubmit=e=>{e.preventDefault();let c=cards.find(x=>x.id===editing);if(!c){c={id:next++,ref:0};cards.push(c);clear()}
+ for(let k of ['name','desc','accept','note'])c[k]=$(k).value.trim();
+ for(let k of ['state','pr','kind'])c[k]=+$(k).value;
+ c.phase=+$('ph').value;$('modal').close();save()};
+$('remove').onclick=()=>{if(confirm("Bu kart silinsin mi?")){cards=cards.filter(c=>c.id!==editing);$('modal').close();save()}};
+$('export').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json()],{type:'application/json'}));a.download="GitO-Kanban-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f||!confirm("Mevcut kartlar yedekteki kartlarla değiştirilsin mi?"))return;try{read(await f.text());clear();save()}catch{$('notice').textContent="Geçersiz pano yedeği. Kartlar değiştirilmedi."}};
+render()
+</script></html>

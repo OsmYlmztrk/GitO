@@ -1076,4 +1076,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">削除</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">ロックを解除</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">はい</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">サイドバーのブランチ名をコミットグラフと同じ色にする</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">競合レーダーを有効にする</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">サイドバーにレーダーを表示し、ファイルの競合の可能性を確認します。</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">すべてのコミット</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">競合レーダー</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">編集中のファイルが、チームメンバーが最近プッシュしたブランチでも変更されている場合に通知します。</x:String>
 </ResourceDictionary>

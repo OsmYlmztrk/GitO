@@ -11,10 +11,15 @@
 #include "EdGraph/EdGraphSchema.h"
 #include "EdGraphUtilities.h"
 #include "Engine/Blueprint.h"
+#include "Components/ActorComponent.h"
+#include "Engine/InheritableComponentHandler.h"
+#include "Engine/TimelineTemplate.h"
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
+#include "K2Node_CallFunction.h"
 #include "K2Node_FunctionEntry.h"
 #include "K2Node_FunctionTerminator.h"
+#include "K2Node_MathExpression.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/CompilerResultsLog.h"
 #include "Kismet2/KismetEditorUtilities.h"
@@ -132,6 +137,38 @@ namespace GitBlueprintMerge
 			return Id;
 		}
 
+		UObject* FindTemplateByKey(UBlueprint* Blueprint, const FString& Key)
+		{
+			UObject* Match = nullptr;
+			if (Key.StartsWith(TEXT("timeline/")))
+			{
+				for (UTimelineTemplate* Timeline : Blueprint->Timelines)
+				{
+					if (Timeline && Timeline->TimelineGuid.IsValid() && Key == TEXT("timeline/") + Timeline->TimelineGuid.ToString())
+					{
+						if (Match) return nullptr;
+						Match = Timeline;
+					}
+				}
+			}
+			else if (auto* Handler = Blueprint->GetInheritableComponentHandler(false))
+			{
+				TArray<UActorComponent*> Templates;
+				Handler->GetAllTemplates(Templates);
+				for (UActorComponent* Component : Templates)
+				{
+					if (!Component) continue;
+					const FGuid Guid = Handler->FindKey(Component).GetAssociatedGuid();
+					if (Guid.IsValid() && Key == TEXT("inherited/") + Guid.ToString())
+					{
+						if (Match) return nullptr;
+						Match = Component;
+					}
+				}
+			}
+			return Match;
+		}
+
 		USCS_Node* FindComponent(const UBlueprint* Blueprint, const FString& Id)
 		{
 			if (USimpleConstructionScript* SCS = Blueprint->SimpleConstructionScript)
@@ -162,7 +199,6 @@ namespace GitBlueprintMerge
 			{
 				MyEntry->SetExtraFlags(TheirEntry->GetExtraFlags());
 				MyEntry->MetaData = TheirEntry->MetaData;
-				MyEntry->LocalVariables = TheirEntry->LocalVariables;
 			}
 
 			Mine->NodePosX = Their->NodePosX;
@@ -253,6 +289,17 @@ namespace GitBlueprintMerge
 			Mine->Modify();
 			return MyProperty->ImportText_Direct(*Retarget(Text), MyValue, Mine, PPF_None) != nullptr;
 		}
+
+		/** Why a node of theirs could not be pasted into ours, in words. */
+		FString CopyProblem(const UEdGraphNode* Node)
+		{
+			const FString Title = Node->GetNodeTitle(ENodeTitleType::ListView).ToString();
+			const UK2Node_CallFunction* Call = Cast<UK2Node_CallFunction>(Node);
+			if (Call && !Call->GetTargetFunction() && !Call->FunctionReference.IsSelfContext())
+				return FString::Printf(TEXT("Theirs' node '%s' calls the function '%s', which this editor build doesn't have (new or changed C++?). "
+					"Compile the project's C++ with the merged source, then merge again."), *Title, *Call->FunctionReference.GetMemberName().ToString());
+			return FString::Printf(TEXT("Could not copy node '%s' from theirs."), *Title);
+		}
 	}
 
 	bool ApplyTheirs(const FMergePlan& Plan, UBlueprint* Ours, UBlueprint* Theirs, TArray<FString>& OutProblems)
@@ -272,7 +319,7 @@ namespace GitBlueprintMerge
 
 		// 1. Sort what we take from theirs into work lists.
 		TArray<FString> NodesToAdd, NodesToRemove, NodesToReplace;
-		TArray<const FDecision*> NodeEdits, PinEdits, VariableChanges, ClassDefaults, GraphChanges, ComponentEdits, ClassSettings, WidgetsToAdd, WidgetEdits;
+		TArray<const FDecision*> NodeEdits, LocalEdits, PinEdits, VariableChanges, ClassDefaults, GraphChanges, TemplateEdits, ComponentEdits, ClassSettings, WidgetsToAdd, WidgetEdits;
 
 		for (const FDecision& Decision : Plan.Decisions)
 		{
@@ -288,7 +335,9 @@ namespace GitBlueprintMerge
 			{
 				FString Id, Detail;
 				SplitEntityKey(Key, 5, Id, Detail);
-				if (!Detail.IsEmpty() && Detail != TEXT("title"))
+				if (Detail.StartsWith(TEXT("local/")))
+					LocalEdits.Add(&Decision);
+				else if (!Detail.IsEmpty() && Detail != TEXT("title"))
 					NodeEdits.Add(&Decision);
 				else if (Detail == TEXT("title"))
 					NodesToReplace.AddUnique(Id);
@@ -319,6 +368,10 @@ namespace GitBlueprintMerge
 			else if (Key.StartsWith(TEXT("graph/")))
 			{
 				GraphChanges.Add(&Decision);
+			}
+			else if (Key.StartsWith(TEXT("inherited/")) || Key.StartsWith(TEXT("timeline/")))
+			{
+				TemplateEdits.Add(&Decision);
 			}
 			else if (Key.StartsWith(TEXT("component/")) && Key.Contains(TEXT("/prop/")))
 			{
@@ -478,6 +531,10 @@ namespace GitBlueprintMerge
 			}
 
 			MyEntry->NodeGuid = TheirEntry->NodeGuid;
+			// Only a brand new function takes the whole list.
+			MyEntry->LocalVariables = TheirEntry->LocalVariables;
+			for (auto& Var : MyEntry->LocalVariables)
+				Var.DefaultValue = Retarget(Var.DefaultValue);
 			SyncTerminator(MyEntry, TheirEntry);
 			NodesInPlace.Add(TheirEntry->NodeGuid.ToString());
 		}
@@ -485,6 +542,7 @@ namespace GitBlueprintMerge
 		const TMap<FString, UEdGraph*> OurGraphs = GraphsById(Ours);
 
 		// 4. Copy nodes theirs added (or reconfigured), keeping their guids so links can find them.
+		TSet<FString> NodesNotCopied;
 		for (const TArray<FString>* List : {&NodesToAdd, &NodesToReplace})
 		{
 			for (const FString& Id : *List)
@@ -513,7 +571,8 @@ namespace GitBlueprintMerge
 				FEdGraphUtilities::ImportNodesFromText(*Graph, Retarget(Text), Imported);
 				if (Imported.Num() != 1)
 				{
-					OutProblems.Add(FString::Printf(TEXT("Could not copy node %s from theirs."), *Id));
+					OutProblems.Add(CopyProblem(*TheirNode));
+					NodesNotCopied.Add(Id);
 					continue;
 				}
 
@@ -533,6 +592,52 @@ namespace GitBlueprintMerge
 			else
 				OutProblems.Add(FString::Printf(TEXT("Could not update function node %s."), *Id));
 		}
+
+		// A signature update must not overwrite unrelated locals from ours.
+		// Remove first so an intentionally released name can be reused.
+		LocalEdits.StableSort([](const FDecision& A, const FDecision& B)
+		{
+			return !A.Theirs.IsSet() && B.Theirs.IsSet();
+		});
+		TSet<UK2Node_FunctionEntry*> ChangedEntries;
+		for (const FDecision* Decision : LocalEdits)
+		{
+			FString Id, Detail;
+			SplitEntityKey(Decision->Key, 5, Id, Detail);
+			auto* Mine = Cast<UK2Node_FunctionEntry>(OurNodes.FindRef(Id));
+			const auto* Their = Cast<UK2Node_FunctionEntry>(TheirNodes.FindRef(Id));
+			const FString Guid = Detail.Mid(6);
+			auto Matches = [&Guid](const FBPVariableDescription& Var) { return Var.VarGuid.IsValid() && Var.VarGuid.ToString() == Guid; };
+			if (!Mine || !Their)
+			{
+				OutProblems.Add(TEXT("Missing function entry for ") + Decision->Key);
+				continue;
+			}
+			const int32 Index = Mine->LocalVariables.IndexOfByPredicate(Matches);
+			const auto* Source = Their->LocalVariables.FindByPredicate(Matches);
+			if (Decision->Theirs.IsSet() != (Source != nullptr) || (!Source && Index == INDEX_NONE))
+			{
+				OutProblems.Add(TEXT("Missing local variable for ") + Decision->Key);
+				continue;
+			}
+			if (Source && Mine->LocalVariables.ContainsByPredicate([Source](const FBPVariableDescription& Var)
+				{ return Var.VarGuid != Source->VarGuid && Var.VarName == Source->VarName; }))
+			{
+				OutProblems.Add(TEXT("Duplicate function local: ") + Source->VarName.ToString());
+				continue;
+			}
+			Mine->Modify();
+			if (!Source)
+				Mine->LocalVariables.RemoveAt(Index);
+			else
+			{
+				FBPVariableDescription& Local = Index == INDEX_NONE ? Mine->LocalVariables.Add_GetRef(*Source) : Mine->LocalVariables[Index];
+				Local.DefaultValue = Retarget(Source->DefaultValue);
+			}
+			ChangedEntries.Add(Mine);
+		}
+		for (UK2Node_FunctionEntry* Entry : ChangedEntries)
+			Entry->RefreshFunctionVariableCache();
 
 		// 5. Small edits on nodes both sides kept.
 		TSet<UEdGraphNode*> NodesToReconstruct;
@@ -568,10 +673,16 @@ namespace GitBlueprintMerge
 			}
 			else if (Detail.StartsWith(TEXT("prop/")))
 			{
-				if (CopySetting(*Mine, *Their, Detail.Mid(5), Retarget))
-					NodesToReconstruct.Add(*Mine);
-				else
+				if (!CopySetting(*Mine, *Their, Detail.Mid(5), Retarget))
 					OutProblems.Add(FString::Printf(TEXT("Could not apply %s."), *Decision->Key));
+				else if ((*Mine)->IsA<UK2Node_MathExpression>())
+				{
+					// Its inner graph follows the Expression text; the node rebuilds it on this event, as after an edit in Details.
+					FPropertyChangedEvent Event(FindFProperty<FProperty>(UK2Node_MathExpression::StaticClass(), TEXT("Expression")));
+					(*Mine)->PostEditChangeProperty(Event);
+				}
+				else
+					NodesToReconstruct.Add(*Mine);
 			}
 		}
 
@@ -708,8 +819,18 @@ namespace GitBlueprintMerge
 			const bool bWanted = MergedValue(Decision).IsSet();
 			if (!FromPin || !ToPin)
 			{
-				if (bWanted)
-					OutProblems.Add(FString::Printf(TEXT("Could not find the pins of connection %s."), *Decision.Key));
+				// A node that could not be copied already has its own problem; its connections would only repeat it.
+				if (bWanted && !NodesNotCopied.Contains(SrcNode) && !NodesNotCopied.Contains(DstNode))
+				{
+					// A node both sides have but without the pin theirs connects: usually C++ (or another asset) this editor build has in an older version.
+					const UEdGraphNode* Node = From && !FromPin ? *From : To && !ToPin ? *To : nullptr;
+					const FString& Pin = From && !FromPin ? SrcPin : DstPin;
+					if (Node)
+						OutProblems.AddUnique(FString::Printf(TEXT("'%s' has no '%s' pin in this editor build, but theirs connects it (changed C++ or another asset?). "
+							"Compile the project's C++ with the merged source, then merge again."), *Node->GetNodeTitle(ENodeTitleType::ListView).ToString(), *Pin.Mid(Pin.Find(TEXT(":")) + 1)));
+					else
+						OutProblems.Add(FString::Printf(TEXT("Could not find the pins of connection %s."), *Decision.Key));
+				}
 				continue;
 			}
 
@@ -754,9 +875,42 @@ namespace GitBlueprintMerge
 		if (OutProblems.Num() > 0)
 			return false;
 
+		for (const FDecision* Decision : TemplateEdits)
+		{
+			FString Owner, Property;
+			Decision->Key.Split(TEXT("/prop/"), &Owner, &Property);
+			UObject* Mine = FindTemplateByKey(Ours, Owner);
+			const UObject* Their = FindTemplateByKey(Theirs, Owner);
+			if (!Mine || !Their || Mine->GetClass() != Their->GetClass() || !CopySetting(Mine, Their, Property, Retarget))
+				OutProblems.Add(TEXT("Could not copy template setting: ") + Decision->Key);
+		}
+		if (!OutProblems.IsEmpty())
+			return false;
+
 		// 7. Compile; a merge that doesn't compile is not a merge.
 		if (!CompileMerged(Ours, OutProblems))
 			return false;
+
+		auto NeedsVerification = [](const FDecision& D)
+		{
+			return (D.Key.StartsWith(TEXT("node/")) && D.Key.Contains(TEXT("/local/")))
+				|| D.Key.StartsWith(TEXT("timeline/")) || D.Key.StartsWith(TEXT("inherited/"));
+		};
+		if (Plan.Decisions.ContainsByPredicate(NeedsVerification))
+		{
+			const FSnapshot After = TakeSnapshot(Ours);
+			for (const FDecision& D : Plan.Decisions)
+			{
+				if (D.bPartOfWhole || !NeedsVerification(D))
+					continue;
+				const FString* Actual = After.Facts.Find(D.Key);
+				const auto& Expected = MergedValue(D);
+				if (Expected.IsSet() != (Actual != nullptr) || (Actual && *Actual != Expected.GetValue()))
+					OutProblems.Add(TEXT("Unexpected value after Blueprint compilation: ") + D.Key);
+			}
+			if (!OutProblems.IsEmpty())
+				return false;
+		}
 
 		// 8. Class defaults, after compiling so variables theirs added exist on the class.
 		UObject* MyDefaults = Ours->GeneratedClass ? Ours->GeneratedClass->GetDefaultObject() : nullptr;

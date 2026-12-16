@@ -988,4 +988,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">הסר</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">שחרר נעילה</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">כן</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">צביעת שמות הענפים בסרגל הצד בהתאם לתרשים הקומיטים</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">הפעלת מכ״ם התנגשויות</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">מציג את המכ״ם בסרגל הצד ובודק התנגשויות אפשריות בקבצים.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">כל הקומיטים</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">מכ״ם התנגשויות</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">מתריע כאשר קבצים שנמצאים בעריכה שלך השתנו גם בענפים שחברי הצוות דחפו לאחרונה.</x:String>
 </ResourceDictionary>

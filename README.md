@@ -6,6 +6,12 @@ Source and releases: https://github.com/OsmYlmztrk/GitO
 
 GitO is based on [SourceGit](https://github.com/sourcegit-scm/sourcegit), an open-source Git GUI client (MIT License). Thanks to the SourceGit authors and contributors: GitO keeps their code base and adds game-project features on top. GitO is not affiliated with or endorsed by the SourceGit project.
 
+## Windows x64 updates
+
+Use [GitO-win-Setup.exe](https://github.com/OsmYlmztrk/GitO/releases/latest/download/GitO-win-Setup.exe) for automatic updates. On 0.1.0, approve this upgrade once. From 0.2.0, the daily startup check downloads new releases in the background and Velopack installs them at the next launch. Turning off startup checks prevents new automatic downloads. Portable copies require a manual upgrade.
+
+GitO 0.2.0 includes [gito-cli](unreal/CLI_AGENT.md) and experimental UE 5.8 merge tools. The native four-file merge and OFPA level workflow are disabled. The account switcher is unavailable in this build. Existing identities are preserved in settings. Use a separate checkout to test project-specific dependencies before relying on merge results.
+
 ## Features added by GitO
 
 * **Unreal asset merge:** three-way merge of conflicted `.uasset` files change by change (Blueprint incl. Widget and Anim Blueprints, Data Asset, Data Table, Material Instance), through the included Unreal Engine 5.8 editor plugin. Changes that can't be merged automatically are shown, not dropped silently.
@@ -19,6 +25,8 @@ Everything else (history, staging, diff, stash, worktrees, LFS, themes, and more
 ## Install
 
 Download `GitO-win-Setup.exe` from the [latest release](https://github.com/OsmYlmztrk/GitO/releases/latest) and run it. It installs for the current user (no admin rights) and keeps GitO up to date: when a new version is out, GitO shows it and installs it with one click.
+
+The release also lists other files; you don't need them. The `.nupkg` files, `RELEASES` and `releases.win.json` are the update packages that installed copies download on their own, `GitO-win-Portable.zip` runs without installing (and doesn't update itself), and `Source code` is added by GitHub.
 
 The installer is not code-signed yet, so Windows SmartScreen may warn on first run: choose "More info" → "Run anyway".
 

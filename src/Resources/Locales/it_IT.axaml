@@ -923,4 +923,10 @@ ${pure_files:N} Come ${files:N}, ma senza cartelle</x:String>
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">Rimuovi</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">Sblocca</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">SÌ</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">Colora i nomi dei rami nella barra laterale come nel grafico dei commit</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">Abilita il radar dei conflitti</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">Mostra il radar nella barra laterale e verifica i possibili conflitti tra file.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">Tutti i commit</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">Radar dei conflitti</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">Avvisa quando i file che stai modificando sono stati modificati anche in rami inviati di recente dai tuoi colleghi.</x:String>
 </ResourceDictionary>

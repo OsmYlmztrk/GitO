@@ -1079,4 +1079,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">移除工作树</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">解除工作树锁定</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">好的</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">侧边栏分支名称使用与提交图相同的颜色</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">启用冲突雷达</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">启用后在侧边栏显示雷达，并检查潜在的文件冲突。</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">所有提交</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">冲突雷达</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">当你正在修改的文件也在团队成员最近推送的分支中被修改时发出提醒。</x:String>
 </ResourceDictionary>

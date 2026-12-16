@@ -988,4 +988,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">Supprimer</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">Déverrouiller</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">OUI</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">Colorer les noms des branches de la barre latérale comme dans le graphe des commits</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">Activer le radar de conflits</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">Affiche le radar dans la barre latérale et recherche les conflits de fichiers potentiels.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">Tous les commits</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">Radar de conflits</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">Avertit lorsque les fichiers que vous modifiez ont aussi été modifiés dans des branches récemment poussées par vos collègues.</x:String>
 </ResourceDictionary>

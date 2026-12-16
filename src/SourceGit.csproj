@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <DefineConstants Condition="'$(GitORelease)' == 'true'">$(DefineConstants);GITO_RELEASE</DefineConstants>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ApplicationManifest>App.manifest</ApplicationManifest>
@@ -24,6 +25,7 @@
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(DisableAOT)' != 'true'">
     <PublishAot>true</PublishAot>
+    <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>link</TrimMode>
   </PropertyGroup>
@@ -56,7 +58,8 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
     <PackageReference Include="Avalonia.Diagnostics" Version="11.3.22" Condition="'$(Configuration)' == 'Debug'" />
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.13" />
+    <ProjectReference Include="../depends/Avalonia.Controls.DataGrid/Avalonia.Controls.DataGrid.csproj" />
+    <None Include="../depends/Avalonia.Controls.DataGrid/licence.md" Link="DataGrid-LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <PackageReference Include="Azure.AI.OpenAI" Version="2.9.0-beta.1" />
     <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.660" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
@@ -73,7 +76,7 @@
     <TrimmerRootAssembly Include="Avalonia.Themes.Fluent" />
   </ItemGroup>
 
-  <Target BeforeTargets="GetAssemblyAttributes" Name="GenVersionInfo">
+  <Target BeforeTargets="GetAssemblyAttributes" Name="GenVersionInfo" Condition="'$(GitORelease)' != 'true' and Exists('$(MSBuildProjectDirectory)/../.git')">
     <Exec Command="git describe --abbrev=8 --dirty" ConsoleToMsBuild="True" IgnoreExitCode="true">
       <Output PropertyName="FriendlyVersion" TaskParameter="ConsoleOutput" />
     </Exec>
@@ -89,9 +92,12 @@
     <None Include="..\THIRD-PARTY-LICENSES.md" Link="THIRD-PARTY-LICENSES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(TeamPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);GITO_TEAM_PREVIEW</DefineConstants>
+  </PropertyGroup>
   <!-- MyGitGUI: prebuilt GitBlueprintMerge Unreal plugin; copied to the config dir on startup (Models/UnrealPluginInstaller.cs) -->
   <ItemGroup>
-    <None Include="..\unreal\prebuilt\**\*" Link="UnrealPlugins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Condition="'$(TeamPreview)' != 'true'" Include="..\unreal\prebuilt\**\*" Link="UnrealPlugins\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- MyGitGUI: ship the app host as GitO.exe (it still loads SourceGit.dll) -->

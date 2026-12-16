@@ -47,6 +47,7 @@ namespace GitBlueprintMerge
 
 		Out.Package = LoadPackage(nullptr, *Out.TempFile, LOAD_None);
 		Out.Asset = Out.Package ? Out.Package->FindAssetInPackage() : nullptr;
+		Out.KeepAlive.Reset(Out.Asset ? Out.Asset : static_cast<UObject*>(Out.Package));
 		Out.Blueprint = Cast<UBlueprint>(Out.Asset);
 		if (GetAssetKind(Out.Asset) == EAssetKind::Unsupported)
 		{
@@ -171,7 +172,28 @@ namespace GitBlueprintMerge
 	bool FMergeSession::Apply(const FMergePlan& InPlan, FRevision& Result, const TArray<FString>& MoveAsideIds, TArray<FString>& OutProblems) const
 	{
 		if (Kind != EAssetKind::Blueprint)
-			return ApplyTheirsToData(InPlan, Result.Asset, Theirs.Asset, OutProblems);
+		{
+			if (!ApplyTheirsToData(InPlan, Result.Asset, Theirs.Asset, OutProblems))
+				return false;
+			if (Kind != EAssetKind::DataAsset)
+				return true;
+
+			// An edit to one element must not overwrite an independent edit to a sibling.
+			// Use the same grouping as the planner for arrays with shifted indices.
+			const FSnapshot Actual = Snapshot(Result.Asset);
+			for (const FDecision& Decision : InPlan.Decisions)
+			{
+				if (!Decision.Key.StartsWith(TEXT("item/")) && !WholeArrays.Contains(Decision.Key))
+					continue;
+				if (Decision.bPartOfWhole || Decision.Resolution == EResolution::Unchanged)
+					continue;
+				const TOptional<FString>& Expected = Decision.Resolution == EResolution::Theirs ? Decision.Theirs : Decision.Ours;
+				const FString* Value = Actual.Facts.Find(Decision.Key);
+				if (Expected.IsSet() ? (!Value || *Value != Expected.GetValue()) : Value != nullptr)
+					OutProblems.Add(FString::Printf(TEXT("Array change did not survive merge: %s"), *Decision.Key));
+			}
+			return OutProblems.IsEmpty();
+		}
 
 		if (!ApplyTheirs(InPlan, Result.Blueprint, Theirs.Blueprint, OutProblems))
 			return false;
@@ -219,7 +241,7 @@ namespace GitBlueprintMerge
 		if (Preview.Package)
 			OldPreviews.Add(Preview);
 		Preview = Next;
-		PreviewSnap = Preview.Asset ? TakeAssetSnapshot(Preview.Asset) : FSnapshot();
+		PreviewSnap = Snapshot(Preview.Asset);
 		PreviewProblems = NewProblems;
 	}
 
@@ -241,11 +263,23 @@ namespace GitBlueprintMerge
 		BaseSnap = TakeAssetSnapshot(Base.Asset);
 		OursSnap = TakeAssetSnapshot(Ours.Asset);
 		TheirsSnap = TakeAssetSnapshot(Theirs.Asset);
+		WholeArrays = FindWholeArrays(BaseSnap, OursSnap, TheirsSnap);
+		for (FSnapshot* Snap : {&BaseSnap, &OursSnap, &TheirsSnap})
+			JoinArrays(*Snap, WholeArrays);
 		Plan = PlanMerge(BaseSnap, OursSnap, TheirsSnap);
 
 		for (int32 Index : FindUnsupported(Plan, OursSnap, TheirsSnap))
 			Unsupported.Add(DescribeUnsupported(Plan.Decisions[Index]));
 		return true;
+	}
+
+	FSnapshot FMergeSession::Snapshot(const UObject* Asset) const
+	{
+		if (!Asset)
+			return FSnapshot();
+		FSnapshot Snap = TakeAssetSnapshot(Asset);
+		JoinArrays(Snap, WholeArrays);
+		return Snap;
 	}
 
 	FString FMergeSession::DescribeUnsupported(const FDecision& Decision) const
@@ -281,7 +315,13 @@ namespace GitBlueprintMerge
 
 	FConflictSummary FMergeSession::Summarize(int32 Group) const
 	{
-		return SummarizeGroup(Plan, Group, BaseSnap, OursSnap, TheirsSnap);
+		FConflictSummary Summary = SummarizeGroup(Plan, Group, BaseSnap, OursSnap, TheirsSnap);
+		if (Plan.Decisions.ContainsByPredicate([this, Group](const FDecision& Entry)
+			{
+				return Entry.Group == Group && WholeArrays.Contains(Entry.Key);
+			}))
+			Summary.Title = TEXT("Entire array - ") + Summary.Title;
+		return Summary;
 	}
 
 	TArray<FRevision> FMergeSession::EarlierResults() const
@@ -372,7 +412,7 @@ namespace GitBlueprintMerge
 
 	void FMergeSession::RefreshPreviewSnapshot()
 	{
-		PreviewSnap = Preview.Asset ? TakeAssetSnapshot(Preview.Asset) : FSnapshot();
+		PreviewSnap = Snapshot(Preview.Asset);
 	}
 
 	bool FMergeSession::MergeEdited(const TMap<int32, EResolution>& Choices, const FString& OutputFile, const FString& PackageName, bool bLeaveOutUnsupported)
@@ -485,6 +525,7 @@ namespace GitBlueprintMerge
 		};
 
 		TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+		Root->SetNumberField(TEXT("protocol"), 2);
 		Root->SetStringField(TEXT("asset"), GetAssetName());
 		Root->SetStringField(TEXT("kind"), AssetKindName(Kind));
 		Root->SetBoolField(TEXT("canAutoMerge"), Plan.NumConflicts == 0 && Unsupported.IsEmpty());

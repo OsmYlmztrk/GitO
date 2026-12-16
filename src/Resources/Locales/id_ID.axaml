@@ -1033,4 +1033,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">Hapus</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">Unlock</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">YA</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">Warnai nama cabang di bilah samping seperti pada grafik komit</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">Aktifkan radar konflik</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">Menampilkan radar di bilah samping dan memeriksa potensi konflik berkas.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">Semua Komit</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">Radar Konflik</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">Memperingatkan ketika berkas yang Anda ubah juga diubah pada cabang yang baru saja di-push oleh rekan tim.</x:String>
 </ResourceDictionary>

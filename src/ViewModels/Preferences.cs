@@ -136,7 +136,15 @@ namespace SourceGit.ViewModels
         } = false;
 
         // MyGitGUI: conflict radar (see ViewModels/ConflictRadar.cs).
-        public bool ConflictRadarEnabled { get; set; } = true;
+        public bool ConflictRadarEnabled
+        {
+            get => _conflictRadarEnabled;
+            set
+            {
+                if (SetProperty(ref _conflictRadarEnabled, value) && !_isLoading)
+                    Save();
+            }
+        }
         public bool ConflictRadarSound { get; set; } = true;
         public int ConflictRadarDays { get; set; } = 5;
 
@@ -486,19 +494,9 @@ namespace SourceGit.ViewModels
             set;
         } = [];
 
-        // MyGitGUI: git identities to switch between (Preferences > Accounts, toolbar account button).
-        public AvaloniaList<Models.GitAccount> GitAccounts
-        {
-            get;
-            set;
-        } = [];
-
-        // MyGitGUI: "host/login" of Git Credential Manager logins already imported, so removed ones don't come back.
-        public List<string> ImportedGitLogins
-        {
-            get;
-            set;
-        } = [];
+        // Preserve identities from 0.1.0 when saving settings without the account switcher.
+        public JsonElement? GitAccounts { get; set; }
+        public JsonElement? ImportedGitLogins { get; set; }
 
         public double LastCheckUpdateTime
         {
@@ -838,6 +836,7 @@ namespace SourceGit.ViewModels
         private static Preferences _instance = null;
 
         private bool _isLoading = true;
+        private bool _conflictRadarEnabled = false;
         private bool _isReadonly = true;
         private string _locale = "en_US";
         private string _theme = "Default";

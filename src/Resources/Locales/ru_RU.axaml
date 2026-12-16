@@ -1058,4 +1058,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">Удалить</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">Разблокировать</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">Да</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">Окрашивать названия веток на боковой панели как на графе коммитов</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">Включить радар конфликтов</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">Показывает радар на боковой панели и проверяет возможные конфликты файлов.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">Все коммиты</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">Радар конфликтов</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">Предупреждает, если редактируемые вами файлы также изменены в ветках, недавно отправленных коллегами.</x:String>
 </ResourceDictionary>

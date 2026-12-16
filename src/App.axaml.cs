@@ -24,7 +24,7 @@ namespace SourceGit
         public static void Main(string[] args)
         {
             // MyGitGUI: Velopack install/update/uninstall hooks; must run first (it may exit the process).
-            Velopack.VelopackApp.Build().Run();
+            Velopack.VelopackApp.Build().SetAutoApplyOnStartup(true).Run();
 
             Native.OS.SetupBasicDirectories();
 
@@ -38,12 +38,6 @@ namespace SourceGit
                 e.SetObserved();
             };
 
-            // MyGitGUI: askpass for a background command (Command.NonInteractive) must fail at once and
-            // with a non-zero exit code; an empty answer with exit 0 counts as a valid (empty) password.
-            if (Environment.GetEnvironmentVariable("SOURCEGIT_LAUNCH_AS_ASKPASS") is "TRUE" &&
-                Environment.GetEnvironmentVariable("MYGITGUI_ASKPASS_NONINTERACTIVE") is "TRUE")
-                Environment.Exit(1);
-
             try
             {
                 if (TryLaunchAsRebaseTodoEditor(args, out int exitTodo))
@@ -53,7 +47,8 @@ namespace SourceGit
                 else
                 {
                     // MyGitGUI: put the bundled Unreal merge plugin where Models.UnrealEngine.FindMergePlugin looks.
-                    Task.Run(Models.UnrealPluginInstaller.Install);
+                    if (!Models.UnrealEngine.GuardedMerge)
+                        Task.Run(Models.UnrealPluginInstaller.Install);
                     BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
                 }
             }
@@ -554,10 +549,6 @@ namespace SourceGit
             if (pref.ShouldCheck4UpdateOnStartup())
                 Check4Update();
 #endif
-
-            // MyGitGUI: add logins saved in Git Credential Manager as git accounts.
-            if (pref.IsGitConfigured())
-                _ = ViewModels.GitAccounts.ImportSavedAsync(false);
         }
         #endregion
 
@@ -589,7 +580,19 @@ namespace SourceGit
                         if (ver == null || ver.TagName == ViewModels.Preferences.Instance.IgnoreUpdateTag)
                             return;
 
-                        Dispatcher.UIThread.Post(() => _launcher.NewVersion = ver);
+                        try
+                        {
+                            await Models.AppUpdater.DownloadAsync(ver);
+                        }
+                        catch
+                        {
+                            // Keep manual retry available if the background download fails.
+                            Dispatcher.UIThread.Post(() =>
+                            {
+                                if (_launcher != null)
+                                    _launcher.NewVersion = ver;
+                            });
+                        }
                     }
                 }
                 catch (Exception e)

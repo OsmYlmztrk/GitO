@@ -31,15 +31,12 @@ namespace SourceGit.Commands
         public EditorType Editor { get; set; } = EditorType.CoreEditor;
         public string SSHKey { get; set; } = string.Empty;
         public string Args { get; set; } = string.Empty;
+        public bool AllowInteractiveAuthentication { get; set; } = true;
 
         // Only used in `ExecAsync` mode.
         public CancellationToken CancellationToken { get; set; } = CancellationToken.None;
         public bool RaiseError { get; set; } = true;
         public Models.ICommandLog Log { get; set; } = null;
-
-        // MyGitGUI: background commands (auto-fetch) must not open credential prompts such as
-        // Git Credential Manager's account picker; they fail instead.
-        public bool NonInteractive { get; set; } = false;
 
         public async Task<bool> ExecAsync()
         {
@@ -128,12 +125,9 @@ namespace SourceGit.Commands
                 return Result.Failed(e.Message);
             }
 
-            // MyGitGUI: read both pipes at once. Reading stdout to the end first deadlocks when the
-            // child (git-lfs retrying a failed sign-in, credential helpers) fills the stderr pipe.
             var rs = new Result() { IsSuccess = true };
-            var stderr = proc.StandardError.ReadToEndAsync();
             rs.StdOut = proc.StandardOutput.ReadToEnd();
-            rs.StdErr = stderr.GetAwaiter().GetResult();
+            rs.StdErr = proc.StandardError.ReadToEnd();
             proc.WaitForExit();
 
             rs.IsSuccess = proc.ExitCode == 0;
@@ -154,12 +148,9 @@ namespace SourceGit.Commands
                 return Result.Failed(e.Message);
             }
 
-            // MyGitGUI: read both pipes at once (see ReadToEnd).
             var rs = new Result() { IsSuccess = true };
-            var stdout = proc.StandardOutput.ReadToEndAsync(CancellationToken);
-            var stderr = proc.StandardError.ReadToEndAsync(CancellationToken);
-            rs.StdOut = await stdout.ConfigureAwait(false);
-            rs.StdErr = await stderr.ConfigureAwait(false);
+            rs.StdOut = await proc.StandardOutput.ReadToEndAsync(CancellationToken).ConfigureAwait(false);
+            rs.StdErr = await proc.StandardError.ReadToEndAsync(CancellationToken).ConfigureAwait(false);
             await proc.WaitForExitAsync(CancellationToken).ConfigureAwait(false);
 
             rs.IsSuccess = proc.ExitCode == 0;
@@ -175,10 +166,12 @@ namespace SourceGit.Commands
             if (useSetSid)
                 builder.Append(Native.OS.GitExecutable.Quoted()).Append(' ');
 
-            builder
-                .Append("--no-pager -c core.quotepath=off -c credential.helper=")
-                .Append(Native.OS.CredentialHelper)
-                .Append(' ');
+            builder.Append("--no-pager -c core.quotepath=off ");
+
+            // On Windows and macOS, reuse the configured credential store. Adding
+            // another helper here can duplicate or override the user's helper chain.
+            if (OperatingSystem.IsLinux())
+                builder.Append("-c credential.helper=").Append(Native.OS.CredentialHelper).Append(' ');
 
             switch (Editor)
             {
@@ -209,26 +202,30 @@ namespace SourceGit.Commands
                 start.StandardErrorEncoding = Encoding.UTF8;
             }
 
-            // Force using this app as SSH askpass program
-            start.Environment.Add("SSH_ASKPASS", selfExecFile); // Can not use parameter here, because it invoked by SSH with `exec`
-            start.Environment.Add("SSH_ASKPASS_REQUIRE", "prefer");
-            start.Environment.Add("SOURCEGIT_LAUNCH_AS_ASKPASS", "TRUE");
-            if (!OperatingSystem.IsLinux())
-                start.Environment.Add("DISPLAY", "required");
+            if (AllowInteractiveAuthentication)
+            {
+                // SSH invokes askpass with exec, so the path must not contain arguments.
+                start.Environment["SSH_ASKPASS"] = selfExecFile;
+                start.Environment["SSH_ASKPASS_REQUIRE"] = "prefer";
+                start.Environment["SOURCEGIT_LAUNCH_AS_ASKPASS"] = "TRUE";
+                if (!OperatingSystem.IsLinux())
+                    start.Environment["DISPLAY"] = "required";
+            }
+            else
+            {
+                // Background fetch may reuse saved credentials, but must never open
+                // a browser, account picker, or password/passphrase dialog.
+                start.Environment["GCM_INTERACTIVE"] = "0";
+                start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+                start.Environment["GIT_ASKPASS"] = string.Empty;
+                start.Environment["SSH_ASKPASS"] = string.Empty;
+                start.Environment["SSH_ASKPASS_REQUIRE"] = "never";
+                start.Environment.Remove("SOURCEGIT_LAUNCH_AS_ASKPASS");
+            }
 
             // If an SSH private key was provided, sets the environment.
             if (!start.Environment.ContainsKey("GIT_SSH_COMMAND") && !string.IsNullOrEmpty(SSHKey))
                 start.Environment.Add("GIT_SSH_COMMAND", $"ssh -i '{SSHKey}' -o AddKeysToAgent=yes");
-
-            // MyGitGUI: no credential prompts for background commands.
-            if (NonInteractive)
-            {
-                start.Environment["GCM_INTERACTIVE"] = "never";
-                start.Environment["GIT_TERMINAL_PROMPT"] = "0";
-                // Git falls back to SSH_ASKPASS (this app) for credential prompts even with
-                // GIT_TERMINAL_PROMPT=0; this flag makes the askpass instance fail at once.
-                start.Environment["MYGITGUI_ASKPASS_NONINTERACTIVE"] = "TRUE";
-            }
 
             // Force using en_US.UTF-8 locale
             if (OperatingSystem.IsLinux())

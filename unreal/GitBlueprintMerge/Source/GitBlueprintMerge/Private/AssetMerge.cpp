@@ -134,8 +134,45 @@ namespace GitBlueprintMerge
 			return bAny ? Struct : nullptr;
 		}
 
-		/** Adds one property (Key / Label) of Container, split into its fields when it is a plain struct. */
-		void AddValues(FSnapshot& Snap, const FString& Key, const FString& Label, const FProperty* Property, const void* Container, const FNormalizer& Normalize, int32 Depth = 0)
+		void AddValues(FSnapshot& Snap, const FString& Key, const FString& Label, const FProperty* Property, const void* Container, const FNormalizer& Normalize, int32 Depth = 0, bool bSplitArrays = false);
+
+		/**
+		 * "prop/<path>" array -> "item/<path>[<index>]" per element, plain struct elements split into fields
+		 * ("item/<path>[<index>]/<field>"). Arrays inside an element stay one value.
+		 */
+		void AddElements(FSnapshot& Snap, const FString& Key, const FString& Label, const FArrayProperty* Array, const void* Value, const FNormalizer& Normalize, int32 Depth)
+		{
+			FSplitArray& Split = Snap.Arrays.Add(Key);
+			Split.Label = Label;
+			Array->ExportTextItem_Direct(Split.Whole, Value, nullptr, nullptr, PPF_None);
+			Split.Whole = Normalize(Split.Whole);
+
+			const UScriptStruct* Struct = SplittableStruct(Array->Inner);
+			FScriptArrayHelper Helper(Array, Value);
+			for (int32 Index = 0; Index < Helper.Num(); ++Index)
+			{
+				const FString ElementKey = FString::Printf(TEXT("item/%s[%d]"), *Key.Mid(5), Index);
+				const void* Element = Helper.GetRawPtr(Index);
+
+				FString Text;
+				Array->Inner->ExportTextItem_Direct(Text, Element, nullptr, nullptr, PPF_None);
+				Split.Elements.Add(Normalize(Text));
+
+				Snap.Facts.Add(ElementKey, Struct ? FString(SplitElementValue) : Split.Elements.Last());
+				Snap.Labels.Add(ElementKey, FString::Printf(TEXT("%s [%d]"), *Label, Index));
+				if (!Struct)
+					continue;
+
+				for (TFieldIterator<FProperty> It(Struct); It; ++It)
+				{
+					if (!IsSkipped(*It))
+						AddValues(Snap, ElementKey + TEXT("/") + It->GetName(), It->GetAuthoredName(), *It, Element, Normalize, Depth + 1);
+				}
+			}
+		}
+
+		/** Adds one property (Key / Label) of Container, split into its fields when it is a plain struct, and into elements when it is an array and bSplitArrays. */
+		void AddValues(FSnapshot& Snap, const FString& Key, const FString& Label, const FProperty* Property, const void* Container, const FNormalizer& Normalize, int32 Depth, bool bSplitArrays)
 		{
 			for (int32 Index = 0; Index < Property->ArrayDim; ++Index)
 			{
@@ -148,8 +185,15 @@ namespace GitBlueprintMerge
 					for (TFieldIterator<FProperty> It(Struct); It; ++It)
 					{
 						if (!IsSkipped(*It))
-							AddValues(Snap, ItemKey + TEXT(".") + It->GetName(), ItemLabel + TEXT(".") + It->GetAuthoredName(), *It, Value, Normalize, Depth + 1);
+							AddValues(Snap, ItemKey + TEXT(".") + It->GetName(), ItemLabel + TEXT(".") + It->GetAuthoredName(), *It, Value, Normalize, Depth + 1, bSplitArrays);
 					}
+					continue;
+				}
+
+				const FArrayProperty* Array = CastField<FArrayProperty>(Property);
+				if (Array && bSplitArrays && Depth < MaxDepth && !HoldsInstancedObjects(Property))
+				{
+					AddElements(Snap, ItemKey, ItemLabel, Array, Value, Normalize, Depth);
 					continue;
 				}
 
@@ -162,7 +206,7 @@ namespace GitBlueprintMerge
 			}
 		}
 
-		/** Walks "A.B[1].C" from Container (an object or a row) to the property and the memory of its value. */
+		/** Walks "A.B[1].C" from Container (an object or a row) to the property and the memory of its value. [n] on an array is its element. */
 		bool FindValue(const UStruct* Struct, void* Container, const FString& Path, const FProperty*& OutProperty, void*& OutValue)
 		{
 			TArray<FString> Parts;
@@ -181,10 +225,27 @@ namespace GitBlueprintMerge
 				}
 
 				const FProperty* Property = FindFProperty<FProperty>(Current, FName(*Name));
-				if (!Property || Index < 0 || Index >= Property->ArrayDim)
+				if (!Property)
 					return false;
 
-				void* Value = Property->ContainerPtrToValuePtr<void>(Memory, Index);
+				void* Value = nullptr;
+				const FArrayProperty* Array = Bracket != INDEX_NONE ? CastField<FArrayProperty>(Property) : nullptr;
+				if (Array)
+				{
+					// "Modes[3]" on an array: its element (fixed-size arrays of arrays don't exist).
+					FScriptArrayHelper Helper(Array, Array->ContainerPtrToValuePtr<void>(Memory));
+					if (!Helper.IsValidIndex(Index))
+						return false;
+					Value = Helper.GetRawPtr(Index);
+					Property = Array->Inner;
+				}
+				else
+				{
+					if (Index < 0 || Index >= Property->ArrayDim)
+						return false;
+					Value = Property->ContainerPtrToValuePtr<void>(Memory, Index);
+				}
+
 				if (Part == Parts.Num() - 1)
 				{
 					OutProperty = Property;
@@ -283,13 +344,13 @@ namespace GitBlueprintMerge
 			return FString::Join(Fields, TEXT(", "));
 		}
 
-		void AddObjectProperties(FSnapshot& Snap, const UObject* Object, const FNormalizer& Normalize, TFunctionRef<bool(const FProperty*)> Skip)
+		void AddObjectProperties(FSnapshot& Snap, const UObject* Object, const FNormalizer& Normalize, TFunctionRef<bool(const FProperty*)> Skip, bool bSplitArrays = false)
 		{
 			for (TFieldIterator<FProperty> It(Object->GetClass()); It; ++It)
 			{
 				if (!It->HasAnyPropertyFlags(CPF_Edit) || IsSkipped(*It) || Skip(*It))
 					continue;
-				AddValues(Snap, TEXT("prop/") + It->GetName(), It->GetAuthoredName(), *It, Object, Normalize);
+				AddValues(Snap, TEXT("prop/") + It->GetName(), It->GetAuthoredName(), *It, Object, Normalize, 0, bSplitArrays);
 			}
 		}
 
@@ -396,10 +457,10 @@ namespace GitBlueprintMerge
 			Snap.Unmergeable.Add(TEXT("staticother"));
 		}
 
-		/** "prop/<path>" taken from theirs. */
+		/** "prop/<path>", "item/<array>[<n>]" or "item/<array>[<n>]/<field>" taken from theirs. */
 		void ApplyProperty(const FDecision& Decision, UObject* Ours, UObject* Theirs, const FRetarget& Retarget, TArray<FString>& OutProblems)
 		{
-			const FString Path = Decision.Key.Mid(5);
+			const FString Path = Decision.Key.Mid(5).Replace(TEXT("/"), TEXT("."));
 			const FProperty* MyProperty = nullptr;
 			const FProperty* TheirProperty = nullptr;
 			void* MyValue = nullptr;
@@ -407,6 +468,86 @@ namespace GitBlueprintMerge
 			if (!FindValue(Ours->GetClass(), Ours, Path, MyProperty, MyValue) || !FindValue(Theirs->GetClass(), Theirs, Path, TheirProperty, TheirValue)
 				|| !CopyValue(MyProperty, MyValue, Ours, TheirProperty, TheirValue, Retarget))
 				OutProblems.Add(FString::Printf(TEXT("Could not set property '%s'."), *Path));
+		}
+
+		/** "item/<array path>[<index>]" (the element itself, not one of its fields) -> array path and index. */
+		bool SplitElementKey(const FString& Key, FString& OutArray, int32& OutIndex)
+		{
+			int32 Bracket = INDEX_NONE;
+			if (!Key.StartsWith(TEXT("item/")) || Key.Find(TEXT("/"), ESearchCase::CaseSensitive, ESearchDir::FromStart, 5) != INDEX_NONE || !Key.FindLastChar(TEXT('['), Bracket))
+				return false;
+			OutArray = Key.Mid(5, Bracket - 5);
+			OutIndex = FCString::Atoi(*Key.Mid(Bracket + 1));
+			return true;
+		}
+
+		/** The array at Path ("A.B") of Object and its memory. */
+		const FArrayProperty* FindArray(UObject* Object, const FString& Path, void*& OutMemory)
+		{
+			const FProperty* Property = nullptr;
+			return FindValue(Object->GetClass(), Object, Path, Property, OutMemory) ? CastField<FArrayProperty>(Property) : nullptr;
+		}
+
+		/**
+		 * Data asset: elements theirs removed (from the back, so the other indices stay valid) and added (at the end:
+		 * arrays merge per element only when nothing moved before the end, see FindWholeArrays), then values.
+		 */
+		bool ApplyDataAsset(const TArray<const FDecision*>& Taken, UObject* Ours, UObject* Theirs, const FRetarget& Retarget, TArray<FString>& OutProblems)
+		{
+			TArray<TPair<FString, int32>> Removed, Added;
+			TArray<const FDecision*> Values;
+			for (const FDecision* Decision : Taken)
+			{
+				FString Array;
+				int32 Index = 0;
+				if (SplitElementKey(Decision->Key, Array, Index) && Decision->Ours.IsSet() != Decision->Theirs.IsSet())
+					(Decision->Theirs.IsSet() ? Added : Removed).Emplace(Array, Index);
+				else if (Decision->Key.StartsWith(TEXT("prop/")) || Decision->Key.StartsWith(TEXT("item/")))
+					Values.Add(Decision);
+				else
+					OutProblems.Add(FString::Printf(TEXT("Not supported yet: %s"), *Decision->Key));
+			}
+
+			Removed.Sort([](const TPair<FString, int32>& A, const TPair<FString, int32>& B) { return A.Value > B.Value; });
+			Added.Sort([](const TPair<FString, int32>& A, const TPair<FString, int32>& B) { return A.Value < B.Value; });
+
+			for (const TPair<FString, int32>& Element : Removed)
+			{
+				void* Memory = nullptr;
+				const FArrayProperty* Array = FindArray(Ours, Element.Key, Memory);
+				if (!Array || !FScriptArrayHelper(Array, Memory).IsValidIndex(Element.Value))
+				{
+					OutProblems.Add(FString::Printf(TEXT("Could not remove element %d of '%s'."), Element.Value, *Element.Key));
+					continue;
+				}
+				FScriptArrayHelper(Array, Memory).RemoveValues(Element.Value, 1);
+			}
+
+			for (const TPair<FString, int32>& Element : Added)
+			{
+				void* Memory = nullptr;
+				const FArrayProperty* Array = FindArray(Ours, Element.Key, Memory);
+				const FProperty* TheirProperty = nullptr;
+				void* TheirValue = nullptr;
+				if (!Array || !FindValue(Theirs->GetClass(), Theirs, FString::Printf(TEXT("%s[%d]"), *Element.Key, Element.Value), TheirProperty, TheirValue))
+				{
+					OutProblems.Add(FString::Printf(TEXT("Could not add element %d of '%s'."), Element.Value, *Element.Key));
+					continue;
+				}
+
+				FScriptArrayHelper Helper(Array, Memory);
+				const int32 NewIndex = Helper.AddValue();
+				if (!CopyValue(Array->Inner, Helper.GetRawPtr(NewIndex), Ours, TheirProperty, TheirValue, Retarget))
+					OutProblems.Add(FString::Printf(TEXT("Could not set element %d of '%s'."), Element.Value, *Element.Key));
+			}
+
+			for (const FDecision* Decision : Values)
+				ApplyProperty(*Decision, Ours, Theirs, Retarget, OutProblems);
+
+			if (OutProblems.Num() > 0)
+				return false;
+			Ours->PostEditChange();
+			return true;
 		}
 
 		bool ApplyDataTable(const TArray<const FDecision*>& Taken, UDataTable* Ours, UDataTable* Theirs, const FRetarget& Retarget, TArray<FString>& OutProblems)
@@ -565,7 +706,7 @@ namespace GitBlueprintMerge
 			Snap.Facts.Add(TEXT("class"), GetPathNameSafe(Asset->GetClass()));
 			Snap.Labels.Add(TEXT("class"), TEXT("Asset class"));
 			Snap.Unmergeable.Add(TEXT("class"));
-			AddObjectProperties(Snap, Asset, Normalize, [](const FProperty*) { return false; });
+			AddObjectProperties(Snap, Asset, Normalize, [](const FProperty*) { return false; }, /*bSplitArrays=*/true);
 			break;
 		case EAssetKind::DataTable:
 			SnapshotDataTable(Snap, CastChecked<UDataTable>(Asset), Normalize);
@@ -579,6 +720,99 @@ namespace GitBlueprintMerge
 
 		AddSubobjects(Snap, Asset, Normalize);
 		return Snap;
+	}
+
+	namespace
+	{
+		/**
+		 * True when Side changed Base's elements only in place, or added/removed some at the end, so element n is the
+		 * same element in both. False when an element was inserted, removed or moved before the end: then an element
+		 * both still have sits at another index (the longest common subsequence has more than the same-index matches).
+		 */
+		bool ChangedInPlace(const TArray<FString>& Base, const TArray<FString>& Side)
+		{
+			const int32 Shared = FMath::Min(Base.Num(), Side.Num());
+			int32 SameIndex = 0;
+			for (int32 Index = 0; Index < Shared; ++Index)
+			{
+				if (Base[Index] == Side[Index])
+					++SameIndex;
+			}
+			if (SameIndex == Shared)
+				return true;
+
+			constexpr int64 MaxCells = 4000000;
+			if (static_cast<int64>(Base.Num()) * Side.Num() > MaxCells)
+				return false;
+
+			TArray<int32> Previous, Current;
+			Previous.SetNumZeroed(Side.Num() + 1);
+			Current.SetNumZeroed(Side.Num() + 1);
+			for (int32 B = 1; B <= Base.Num(); ++B)
+			{
+				for (int32 S = 1; S <= Side.Num(); ++S)
+					Current[S] = Base[B - 1] == Side[S - 1] ? Previous[S - 1] + 1 : FMath::Max(Previous[S], Current[S - 1]);
+				Swap(Previous, Current);
+			}
+			return Previous[Side.Num()] == SameIndex;
+		}
+	}
+
+	TSet<FString> FindWholeArrays(const FSnapshot& Base, const FSnapshot& Ours, const FSnapshot& Theirs)
+	{
+		TSet<FString> Keys;
+		for (const FSnapshot* Snap : {&Base, &Ours, &Theirs})
+		{
+			for (const TPair<FString, FSplitArray>& Array : Snap->Arrays)
+				Keys.Add(Array.Key);
+		}
+
+		TSet<FString> Whole;
+		for (const FString& Key : Keys)
+		{
+			const FSplitArray* B = Base.Arrays.Find(Key);
+			const FSplitArray* O = Ours.Arrays.Find(Key);
+			const FSplitArray* T = Theirs.Arrays.Find(Key);
+			if (!B || !O || !T || !ChangedInPlace(B->Elements, O->Elements) || !ChangedInPlace(B->Elements, T->Elements))
+			{
+				Whole.Add(Key);
+				continue;
+			}
+
+			// Both resized: fine only when they ended up with the same new end (e.g. both removed the last element).
+			const int32 BaseNum = B->Elements.Num();
+			if (O->Elements.Num() != BaseNum && T->Elements.Num() != BaseNum)
+			{
+				bool bSameEnd = O->Elements.Num() == T->Elements.Num();
+				for (int32 Index = BaseNum; bSameEnd && Index < O->Elements.Num(); ++Index)
+					bSameEnd = O->Elements[Index] == T->Elements[Index];
+				if (!bSameEnd)
+					Whole.Add(Key);
+			}
+		}
+		return Whole;
+	}
+
+	void JoinArrays(FSnapshot& Snap, const TSet<FString>& Arrays)
+	{
+		for (const FString& Key : Arrays)
+		{
+			const FSplitArray* Split = Snap.Arrays.Find(Key);
+			if (!Split)
+				continue;
+
+			const FString Prefix = TEXT("item/") + Key.Mid(5) + TEXT("[");
+			for (auto It = Snap.Facts.CreateIterator(); It; ++It)
+			{
+				if (It->Key.StartsWith(Prefix, ESearchCase::CaseSensitive))
+				{
+					Snap.Labels.Remove(It->Key);
+					It.RemoveCurrent();
+				}
+			}
+			Snap.Facts.Add(Key, Split->Whole);
+			Snap.Labels.Add(Key, Split->Label);
+		}
 	}
 
 	FSnapshot TakeAssetSnapshot(const UObject* Asset)
@@ -612,17 +846,7 @@ namespace GitBlueprintMerge
 		switch (GetAssetKind(Ours))
 		{
 		case EAssetKind::DataAsset:
-			for (const FDecision* Decision : Taken)
-			{
-				if (Decision->Key.StartsWith(TEXT("prop/")))
-					ApplyProperty(*Decision, Ours, Theirs, Retarget, OutProblems);
-				else
-					OutProblems.Add(FString::Printf(TEXT("Not supported yet: %s"), *Decision->Key));
-			}
-			if (OutProblems.Num() > 0)
-				return false;
-			Ours->PostEditChange();
-			return true;
+			return ApplyDataAsset(Taken, Ours, Theirs, Retarget, OutProblems);
 
 		case EAssetKind::DataTable:
 			return ApplyDataTable(Taken, CastChecked<UDataTable>(Ours), CastChecked<UDataTable>(Theirs), Retarget, OutProblems);

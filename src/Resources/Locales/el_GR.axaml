@@ -1028,4 +1028,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">Αφαίρεση</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">Ξεκλείδωμα</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">ΝΑΙ</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">Χρωματισμός ονομάτων κλάδων στην πλαϊνή στήλη όπως στο γράφημα commit</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">Ενεργοποίηση ραντάρ συγκρούσεων</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">Εμφανίζει το ραντάρ στην πλαϊνή στήλη και ελέγχει για πιθανές συγκρούσεις αρχείων.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">Όλα τα commit</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">Ραντάρ συγκρούσεων</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">Προειδοποιεί όταν αρχεία που επεξεργάζεστε έχουν αλλάξει και σε κλάδους που προώθησαν πρόσφατα μέλη της ομάδας.</x:String>
 </ResourceDictionary>

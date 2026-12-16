@@ -2,6 +2,13 @@
 
 #include "BlueprintSnapshot.h"
 
+#include "Components/ActorComponent.h"
+#include "Curves/CurveFloat.h"
+#include "Curves/CurveVector.h"
+#include "Curves/CurveLinearColor.h"
+#include "Engine/InheritableComponentHandler.h"
+#include "Engine/TimelineTemplate.h"
+#include "K2Node_FunctionEntry.h"
 #include "Components/PanelWidget.h"
 #include "Components/Widget.h"
 #include "EdGraph/EdGraph.h"
@@ -12,6 +19,7 @@
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
 #include "K2Node_FunctionTerminator.h"
+#include "K2Node_MathExpression.h"
 #include "K2Node_Variable.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
@@ -115,6 +123,106 @@ namespace GitBlueprintMerge
 				Property->ExportTextItem_Direct(Text, Property->ContainerPtrToValuePtr<void>(Container, Index), nullptr, nullptr, PPF_None);
 			}
 			return Text;
+		}
+
+		bool IsTemplateScalar(const FProperty* Property)
+		{
+			return Property->ArrayDim == 1 && Property->HasAnyPropertyFlags(CPF_Edit)
+				&& !Property->HasAnyPropertyFlags(CPF_EditConst | CPF_DisableEditOnTemplate)
+				&& !IsSkipped(Property) && (Property->IsA<FBoolProperty>() || Property->IsA<FNumericProperty>() || Property->IsA<FEnumProperty>());
+		}
+
+		// Length prefixes keep embedded delimiters in user values unambiguous.
+		FString Fields(const UStruct* Type, const void* Data, const FNormalizer& Normalize, bool bSkipScalars = false)
+		{
+			FString Result;
+			for (TFieldIterator<FProperty> It(Type); It; ++It)
+			{
+				if (IsSkipped(*It) || (bSkipScalars && IsTemplateScalar(*It)))
+					continue;
+				const FString Value = Normalize(ExportValue(*It, Data));
+				Result += FString::Printf(TEXT("%s=%d:"), *It->GetName(), Value.Len()) + Value;
+			}
+			return Result;
+		}
+
+		void AddLocals(FSnapshot& Snap, const FString& NodeKey, const UK2Node_FunctionEntry* Entry, const FNormalizer& Normalize)
+		{
+			for (const FBPVariableDescription& Var : Entry->LocalVariables)
+			{
+				const FString Key = NodeKey + TEXT("/local/") + (Var.VarGuid.IsValid() ? Var.VarGuid.ToString() : Var.VarName.ToString());
+				FBPVariableDescription Signature = Var;
+				Signature.DefaultValue.Reset();
+				const FString Shape = Fields(FBPVariableDescription::StaticStruct(), &Signature, Normalize);
+				if (!Var.VarGuid.IsValid() || Shape.Contains(TEXT("<self>")) || Snap.Facts.Contains(Key))
+					Snap.Unmergeable.Add(Key);
+				Snap.LocalSignatures.Add(Key, Shape);
+				Snap.Facts.FindOrAdd(Key) += Shape + TEXT("|") + Normalize(Var.DefaultValue);
+				Snap.Labels.Add(Key, Var.VarName.ToString());
+			}
+		}
+
+		void AddTemplates(FSnapshot& Snap, const UBlueprint* Blueprint, const FNormalizer& Normalize)
+		{
+			for (const UTimelineTemplate* Timeline : Blueprint->Timelines)
+			{
+				if (!Timeline)
+					continue;
+				const FString Key = TEXT("timeline/") + (Timeline->TimelineGuid.IsValid() ? Timeline->TimelineGuid.ToString() : Timeline->GetName());
+				const FString Label = TEXT("Timeline '") + Timeline->GetVariableName().ToString() + TEXT("'");
+				FString Value = Fields(Timeline->GetClass(), Timeline, Normalize, true);
+				for (TFieldIterator<FProperty> It(Timeline->GetClass()); It; ++It)
+				{
+					if (!IsTemplateScalar(*It))
+						continue;
+					const FString Field = Key + TEXT("/prop/") + It->GetName();
+					Snap.Facts.Add(Field, ExportValue(*It, Timeline));
+					Snap.Labels.Add(Field, Label + TEXT(" / ") + It->GetName());
+					if (!Timeline->TimelineGuid.IsValid())
+						Snap.Unmergeable.Add(Field);
+				}
+				// Track properties alone only contain paths to the embedded curves.
+				auto AppendCurve = [&](const UObject* Curve)
+				{
+					if (Curve && Curve->GetOutermost() == Blueprint->GetOutermost())
+						Value += Fields(Curve->GetClass(), Curve, Normalize);
+				};
+				for (const auto& Track : Timeline->EventTracks) AppendCurve(Track.CurveKeys.Get());
+				for (const auto& Track : Timeline->FloatTracks) AppendCurve(Track.CurveFloat.Get());
+				for (const auto& Track : Timeline->VectorTracks) AppendCurve(Track.CurveVector.Get());
+				for (const auto& Track : Timeline->LinearColorTracks) AppendCurve(Track.CurveLinearColor.Get());
+				Snap.Facts.FindOrAdd(Key) += Value;
+				Snap.Labels.Add(Key, Label + TEXT(" (structure, tracks and keys)"));
+				Snap.Unmergeable.Add(Key);
+			}
+
+			// UE exposes only a non-const getter. Never create a handler during analysis.
+			auto* Handler = const_cast<UBlueprint*>(Blueprint)->GetInheritableComponentHandler(false);
+			if (!Handler)
+				return;
+			TArray<UActorComponent*> Templates;
+			Handler->GetAllTemplates(Templates);
+			for (UActorComponent* Component : Templates)
+			{
+				if (!Component)
+					continue;
+				const FGuid Guid = Handler->FindKey(Component).GetAssociatedGuid();
+				const FString Key = TEXT("inherited/") + (Guid.IsValid() ? Guid.ToString() : Component->GetName());
+				const FString Label = TEXT("Inherited component '") + Component->GetName() + TEXT("'");
+				Snap.Facts.Add(Key, Normalize(Component->GetClass()->GetPathName()));
+				Snap.Labels.Add(Key, Label);
+				Snap.Unmergeable.Add(Key);
+				for (TFieldIterator<FProperty> It(Component->GetClass()); It; ++It)
+				{
+					if (!It->HasAnyPropertyFlags(CPF_Edit) || IsSkipped(*It))
+						continue;
+					const FString Field = Key + TEXT("/prop/") + It->GetName();
+					Snap.Facts.Add(Field, Normalize(ExportValue(*It, Component)));
+					Snap.Labels.Add(Field, Label + TEXT(" / ") + It->GetName());
+					if (!Guid.IsValid() || !IsTemplateScalar(*It))
+						Snap.Unmergeable.Add(Field);
+				}
+			}
 		}
 
 		/**
@@ -267,7 +375,7 @@ namespace GitBlueprintMerge
 			for (TFieldIterator<FProperty> It(Node->GetClass()); It; ++It)
 			{
 				const FProperty* Property = *It;
-				if (!Property->HasAnyPropertyFlags(CPF_Edit) || IsSkipped(Property) || Property->GetOwnerClass() == UEdGraphNode::StaticClass() || Node->FindPin(Property->GetFName()))
+				if (!Property->HasAnyPropertyFlags(CPF_Edit) || IsSkipped(Property) || Property->GetFName() == TEXT("LocalVariables") || Property->GetOwnerClass() == UEdGraphNode::StaticClass() || Node->FindPin(Property->GetFName()))
 					continue;
 
 				// Instanced subobjects of a node (e.g. an Anim Graph node's property bindings): compared by content.
@@ -330,7 +438,7 @@ namespace GitBlueprintMerge
 				return Owners;
 			}
 
-			for (const TCHAR* Prefix : {TEXT("node/"), TEXT("var/"), TEXT("component/"), TEXT("row/"), TEXT("inner/")})
+			for (const TCHAR* Prefix : {TEXT("node/"), TEXT("var/"), TEXT("component/"), TEXT("row/"), TEXT("inner/"), TEXT("item/")})
 			{
 				if (Key.StartsWith(Prefix))
 				{
@@ -346,7 +454,8 @@ namespace GitBlueprintMerge
 
 		bool IsEntityKey(const FString& Key)
 		{
-			return (Key.StartsWith(TEXT("node/")) || Key.StartsWith(TEXT("var/")) || Key.StartsWith(TEXT("component/")) || Key.StartsWith(TEXT("row/")) || Key.StartsWith(TEXT("inner/")))
+			return (Key.StartsWith(TEXT("node/")) || Key.StartsWith(TEXT("var/")) || Key.StartsWith(TEXT("component/")) || Key.StartsWith(TEXT("row/")) || Key.StartsWith(TEXT("inner/"))
+				|| Key.StartsWith(TEXT("item/")))
 				&& OwnersOf(Key).Num() == 0;
 		}
 
@@ -489,6 +598,7 @@ namespace GitBlueprintMerge
 			}
 		}
 
+		AddTemplates(Snap, Blueprint, Normalize);
 		AddBlueprintSettings(Snap, Blueprint, Normalize);
 		AddInnerObjects(Snap, Blueprint, Normalize);
 
@@ -510,7 +620,9 @@ namespace GitBlueprintMerge
 		Blueprint->GetAllGraphs(Graphs);
 		for (const UEdGraph* Graph : Graphs)
 		{
-			if (!Graph)
+			// A Math Expression node rebuilds its inner graph from its Expression text, with new node guids each time:
+			// the same expression on both sides would look like two different graphs. Its Expression setting is compared instead.
+			if (!Graph || Cast<UK2Node_MathExpression>(Graph->GetOuter()))
 				continue;
 
 			const FString Graph_Id = GraphId(Graph);
@@ -534,6 +646,8 @@ namespace GitBlueprintMerge
 				Snap.Facts.Add(Key + TEXT("/pos"), FString::Printf(TEXT("%d,%d"), Node->NodePosX, Node->NodePosY));
 				Snap.Facts.Add(Key + TEXT("/comment"), Node->NodeComment);
 				Snap.Facts.Add(Key + TEXT("/enabled"), FString::FromInt(static_cast<int32>(Node->GetDesiredEnabledState())));
+				if (const auto* Entry = Cast<UK2Node_FunctionEntry>(Node))
+					AddLocals(Snap, Key, Entry, Normalize);
 				AddNodeSettings(Snap, Key, Node, Normalize);
 				// First line of the full title reads best ("Print String", not "PrintString").
 				const FString FullTitle = Node->GetNodeTitle(ENodeTitleType::FullTitle).ToString();
@@ -1283,6 +1397,24 @@ namespace GitBlueprintMerge
 		if (Key == TEXT("parent") || Key.StartsWith(TEXT("interface/")) || Ours.Unmergeable.Contains(Key) || Theirs.Unmergeable.Contains(Key))
 			return true;
 
+		// Copy only settings on matching templates. Never combine a structural change
+		// (including changed timeline curves) with a partial settings copy.
+		if (Key.StartsWith(TEXT("inherited/")) || Key.StartsWith(TEXT("timeline/")))
+		{
+			FString Owner, Field;
+			if (!Key.Split(TEXT("/prop/"), &Owner, &Field) || !Decision.Ours.IsSet() || !Decision.Theirs.IsSet())
+				return true;
+			const FString* Mine = Ours.Facts.Find(Owner);
+			const FString* Their = Theirs.Facts.Find(Owner);
+			return !Mine || !Their || *Mine != *Their;
+		}
+
+		// Changing an existing local's name or type also needs reference fixups.
+		const FString* OurShape = Ours.LocalSignatures.Find(Key);
+		const FString* TheirShape = Theirs.LocalSignatures.Find(Key);
+		if (OurShape && TheirShape && *OurShape != *TheirShape)
+			return true;
+
 		// Widgets theirs added go into a panel ours has (or one theirs adds along with them). Removing, replacing or
 		// restoring one is not supported yet.
 		if (Key.StartsWith(TEXT("inner/")) && IsEntityKey(Key))
@@ -1346,7 +1478,7 @@ namespace GitBlueprintMerge
 
 			// Nodes of a graph only theirs has are covered by that graph.
 			FString Class, Graph;
-			if (Decision.Key.StartsWith(TEXT("node/")) && Decision.Theirs->Split(TEXT("|"), &Class, &Graph) && NewGraphs.Contains(Graph))
+			if (Decision.Key.StartsWith(TEXT("node/")) && IsEntityKey(Decision.Key) && Decision.Theirs.IsSet() && Decision.Theirs->Split(TEXT("|"), &Class, &Graph) && NewGraphs.Contains(Graph))
 				continue;
 
 			// So are the details of a component that is listed itself.
@@ -1475,6 +1607,19 @@ namespace GitBlueprintMerge
 				if (!InValue.IsSet())
 					return TEXT("(removed)");
 
+				if (Key.StartsWith(TEXT("node/")) && Key.Contains(TEXT("/local/")))
+				{
+					for (const FSnapshot* Snap : {&Base, &Ours, &Theirs})
+					{
+						const FString* Shape = Snap->LocalSignatures.Find(Key);
+						if (Shape && InValue->StartsWith(*Shape, ESearchCase::CaseSensitive) && Snap->Facts.FindRef(Key) == InValue.GetValue())
+						{
+							const FString Default = InValue->Mid(Shape->Len() + 1);
+							return Label(Key) + TEXT(" = ") + (Default.IsEmpty() ? FString(TEXT("(default)")) : Shorten(Default));
+						}
+					}
+				}
+
 				if (Key.EndsWith(TEXT("/enabled")))
 				{
 					static const TCHAR* States[] = {TEXT("Enabled"), TEXT("Disabled"), TEXT("Development Only")};
@@ -1510,6 +1655,8 @@ namespace GitBlueprintMerge
 					SplitEntity(Key, Id, Detail);
 					if (Detail.IsEmpty())
 						return TEXT("Node ") + Label(Id);
+					if (Detail.StartsWith(TEXT("local/")))
+						return TEXT("Local variable '") + Label(Key) + TEXT("' in ") + Label(Id);
 					if (Detail == TEXT("pos"))
 						return TEXT("Position of ") + Label(Id);
 					if (Detail == TEXT("comment"))
@@ -1520,6 +1667,9 @@ namespace GitBlueprintMerge
 						return TEXT("Setting '") + Label(Key) + TEXT("' of ") + Label(Id);
 					return TEXT("Setup of ") + Label(Id);
 				}
+
+				if (Key.StartsWith(TEXT("timeline/")) || Key.StartsWith(TEXT("inherited/")))
+					return Label(Key);
 
 				if (Key.StartsWith(TEXT("var/")))
 				{
@@ -1546,6 +1696,13 @@ namespace GitBlueprintMerge
 					return Detail.IsEmpty()
 						? TEXT("Row '") + Label(Key) + TEXT("'")
 						: TEXT("'") + Label(Key) + TEXT("' of row '") + Label(TEXT("row/") + Id) + TEXT("'");
+				}
+				if (Key.StartsWith(TEXT("item/")))
+				{
+					SplitEntity(Key, Id, Detail);
+					return Detail.IsEmpty()
+						? TEXT("Element ") + Label(Key)
+						: TEXT("'") + Label(Key) + TEXT("' of ") + Label(TEXT("item/") + Id);
 				}
 				if (Key.StartsWith(TEXT("bp/")))
 					return TEXT("Class setting '") + Label(Key) + TEXT("'");
@@ -1588,6 +1745,8 @@ namespace GitBlueprintMerge
 				if (Decision.Key.StartsWith(TEXT("node/")))
 				{
 					SplitEntity(Decision.Key, Id, Detail);
+					if (Detail.StartsWith(TEXT("local/")))
+						return Subject(Decision.Key) + (NewValue.IsSet() ? TEXT(" changed") : TEXT(" removed"));
 					if (Detail == TEXT("pos"))
 						return TEXT("moved");
 					if (Detail == TEXT("comment"))
@@ -1668,7 +1827,8 @@ namespace GitBlueprintMerge
 		}
 		if (Key.StartsWith(TEXT("component/")) && IsEntityKey(Key))
 			return FPackageName::ObjectPathToObjectName(VariableField(Value, 1));
-		if (Key.StartsWith(TEXT("graph/")) || Key.StartsWith(TEXT("interface/")) || ((Key.StartsWith(TEXT("row/")) || Key.StartsWith(TEXT("inner/"))) && IsEntityKey(Key)))
+		if (Key.StartsWith(TEXT("graph/")) || Key.StartsWith(TEXT("interface/")) || ((Key.StartsWith(TEXT("row/")) || Key.StartsWith(TEXT("inner/"))) && IsEntityKey(Key))
+			|| *Value == SplitElementValue)
 			return TEXT("Present");
 
 		return FNamer{Base, Ours, Theirs}.Value(Key, Value);

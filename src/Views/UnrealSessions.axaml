@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SourceGit.Views.UnrealSessions"
+        Title="AI Merge" Width="840" Height="530" MinWidth="680" MinHeight="390"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Contents}">
+  <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="Heading" Classes="bold" FontSize="19" Text="AI Merge"/>
+      <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="Read-only  ·  Updates every second" Opacity="0.7"/>
+    </Grid>
+    <TextBlock Grid.Row="1" Margin="0,6,0,15" Text="Closing this window does not stop the CLI. Select a session to review its decisions."/>
+    <Grid Grid.Row="2" ColumnDefinitions="245,18,*">
+      <ListBox x:Name="History" SelectionChanged="OnSelection"/>
+      <Grid Grid.Column="2" RowDefinitions="Auto,Auto,Auto,*">
+        <SelectableTextBlock x:Name="Target" Classes="bold" FontSize="15" TextWrapping="Wrap" Text="Waiting for a CLI session…"/>
+        <TextBlock Grid.Row="1" x:Name="Phase" Margin="0,8,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Grid.Row="2" x:Name="Counts" Margin="0,6,0,13" Opacity="0.8" TextWrapping="Wrap"/>
+        <ScrollViewer Grid.Row="3" x:Name="Feed" HorizontalScrollBarVisibility="Disabled">
+          <SelectableTextBlock x:Name="Events" TextWrapping="Wrap" LineHeight="20"/>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+    <Grid Grid.Row="3" Margin="0,14,0,0" ColumnDefinitions="*,Auto,Auto">
+      <SelectableTextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" Opacity="0.8"/>
+      <Button Grid.Column="1" x:Name="Open" Click="OpenFolder" Content="Open session folder" Padding="10,5" IsEnabled="False"/>
+      <Button Grid.Column="2" Click="Dismiss" Content="Close" Padding="10,5" Margin="8,0,0,0"/>
+    </Grid>
+  </Grid>
+</Window>

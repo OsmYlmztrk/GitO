@@ -93,13 +93,6 @@
     <Style Selector="Button.take:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Opacity" Value="0.85"/>
     </Style>
-    <!-- MyGitGUI: the hints on this panel are sentences; wrap them instead of one long line -->
-    <Style Selector="ToolTip">
-      <Setter Property="MaxWidth" Value="380"/>
-    </Style>
-    <Style Selector="ToolTip /template/ ContentPresenter">
-      <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
   </UserControl.Styles>
 
   <UserControl.DataTemplates>
@@ -150,21 +143,28 @@
       <Border Grid.Row="0" Padding="12,0" Background="{DynamicResource Brush.SubPanel}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border2}">
         <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
           <Path Grid.Column="0" Width="13" Height="13" Data="{StaticResource Icons.File}" Fill="{DynamicResource Brush.FG2}"/>
-          <TextBlock Grid.Column="1" Margin="8,0" Text="{Binding FilePath}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                     IsVisible="{Binding Actor, Converter={x:Static ObjectConverters.IsNull}}"/>
-          <!-- MyGitGUI: actor name and class instead of the hashed file name; the real path is in the tooltip -->
-          <TextBlock Grid.Column="1" Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                     ToolTip.Tip="{Binding FilePath}"
-                     IsVisible="{Binding Actor, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <Run Text="{Binding Actor.Label}" FontWeight="SemiBold"/>
-            <Run Text="{Binding Actor.Detail}" Foreground="{DynamicResource Brush.FG2}"/>
-          </TextBlock>
+          <TextBlock Grid.Column="1" Margin="8,0" Text="{Binding FilePath}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
 
           <Border Grid.Column="2" Classes="chip" Background="#18888888" BorderBrush="{DynamicResource Brush.Border1}" IsVisible="{Binding IsBinary}">
             <TextBlock Text="Binary" Foreground="{DynamicResource Brush.FG2}"/>
           </Border>
           <Border Grid.Column="3" Classes="chip" Background="#28B77EE0" BorderBrush="#A0B77EE0" IsVisible="{Binding IsLFS}">
             <TextBlock Text="LFS" Foreground="#FFB77EE0"/>
+          </Border>
+          <Border Grid.Column="4" Classes="chip" Background="#28F0A33A" BorderBrush="#A0F0A33A" IsVisible="{Binding IsLockedByOthers}">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Width="10" Height="10" Data="{StaticResource Icons.Lock}" Fill="#FFF0A33A"/>
+              <TextBlock Foreground="#FFF0A33A">
+                <Run Text="Locked by"/>
+                <Run Text="{Binding Lock.Owner.Name}"/>
+              </TextBlock>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="4" Classes="chip" Background="#284C9AFF" BorderBrush="#A04C9AFF" IsVisible="{Binding IsLockedByMe}">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Width="10" Height="10" Data="{StaticResource Icons.Lock}" Fill="{DynamicResource Brush.Accent}"/>
+              <TextBlock Text="Locked by you" Foreground="{DynamicResource Brush.Accent}"/>
+            </StackPanel>
           </Border>
           <Border Grid.Column="5" Classes="chip" Background="#28E5534B" BorderBrush="#A0E5534B">
             <TextBlock Foreground="#FFF08A84">
@@ -183,13 +183,16 @@
           <!-- Explanation -->
           <Grid ColumnDefinitions="Auto,*">
             <Path Grid.Column="0" Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,0,0" Data="{StaticResource Icons.Error}" Fill="#FFD19A3A"/>
-            <!-- MyGitGUI: text depends on the conflict kind (deleted on one side, both changed, ...) -->
             <TextBlock Grid.Column="1" Margin="8,0,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.FG2}"
-                       Text="{Binding Explanation}"/>
+                       Text="This binary asset changed on both sides and can't be merged line by line. Keep one version, or merge both in your external merge tool (e.g. Unreal Editor)."
+                       IsVisible="{Binding IsBinary}"/>
+            <TextBlock Grid.Column="1" Margin="8,0,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Brush.FG2}"
+                       Text="Both sides changed this file. Open the merge editor to pick changes chunk by chunk, or keep one side entirely."
+                       IsVisible="{Binding !IsBinary}"/>
           </Grid>
 
-          <!-- Ours / Theirs (MyGitGUI: not for level actors; those are merged in Unreal only) -->
-          <UniformGrid Columns="2" ColumnSpacing="14" IsVisible="{Binding !IsLevelActor}">
+          <!-- Ours / Theirs -->
+          <UniformGrid Columns="2" ColumnSpacing="14">
             <Border Classes="card" BorderBrush="#734C9AFF">
               <StackPanel Orientation="Vertical">
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
@@ -223,73 +226,8 @@
             </Border>
           </UniformGrid>
 
-          <!-- MyGitGUI: level that can't be merged because it isn't One File Per Actor on both sides -->
-          <Border Classes="status" BorderBrush="#80F5A524" Background="#1FF5A524"
-                  IsVisible="{Binding LevelNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-            <Grid ColumnDefinitions="Auto,*">
-              <Path Grid.Column="0" Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,0,0"
-                    Data="{StaticResource Icons.Error}" Fill="#FFF5A524"/>
-              <StackPanel Grid.Column="1" Margin="8,0,0,0" Orientation="Vertical" Spacing="6">
-                <TextBlock Text="This level can't be merged change by change" FontWeight="SemiBold"/>
-                <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Brush.FG2}" Text="{Binding LevelNotice}"/>
-                <Button Classes="flat" Height="28" Padding="10,0" HorizontalAlignment="Left" Click="OnOpenLevelGuide"
-                        ToolTip.Tip="Opens the GitO guide on GitHub">
-                  <TextBlock Text="How to turn on One File Per Actor"/>
-                </Button>
-              </StackPanel>
-            </Grid>
-          </Border>
-
-          <!-- MyGitGUI: actor of a One File Per Actor level: all its conflicted actors are merged together in Unreal -->
-          <Border Classes="card" IsVisible="{Binding IsLevelActor}">
-            <StackPanel Orientation="Vertical" Spacing="8">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Path Width="14" Height="14" Data="{StaticResource Icons.Diff}"/>
-                <TextBlock FontWeight="SemiBold">
-                  <Run Text="Level"/>
-                  <Run Text="{Binding Actor.Level}"/>
-                </TextBlock>
-                <Border Classes="chip" BorderBrush="{DynamicResource Brush.Border2}">
-                  <TextBlock>
-                    <Run Text="{Binding LevelActors.Count, Mode=OneWay}"/>
-                    <Run Text="actor(s)"/>
-                  </TextBlock>
-                </Border>
-              </StackPanel>
-
-              <ItemsControl ItemsSource="{Binding LevelActors}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="m:Change">
-                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2">
-                      <TextBlock Text="{Binding ConflictMarker}" Foreground="DarkOrange" FontWeight="Bold"/>
-                      <TextBlock Text="{Binding DisplayFileName}"/>
-                      <TextBlock Text="{Binding UnrealActor.ClassName}" Foreground="{DynamicResource Brush.FG2}"/>
-                    </StackPanel>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-
-              <TextBlock Classes="how" Text="Merged together in Unreal. You decide every change."/>
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Path Width="12" Height="12" Data="{StaticResource Icons.Error}" Fill="#FF9800"/>
-                <TextBlock Classes="how" Text="Save your work and close Unreal first."/>
-              </StackPanel>
-              <TextBlock Classes="how" IsVisible="{Binding !HasMergePlugin}"
-                         Text="Needs the GitBlueprintMerge plugin (Unreal 5.8)."/>
-
-              <Button Classes="flat primary" Height="28" Padding="10,0" HorizontalAlignment="Left"
-                      Click="OnResolveLevelInUnreal" IsEnabled="{Binding CanResolveLevel}"
-                      ToolTip.Tip="Opens the level in Unreal with every conflicted actor of it">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Path Width="12" Height="12" Data="{StaticResource Icons.Merge}" Fill="White"/>
-                  <TextBlock Text="Resolve level in Unreal" Foreground="White"/>
-                </StackPanel>
-              </Button>
-            </StackPanel>
-          </Border>
-
           <!-- Unreal Editor -->
-          <Border Classes="card" IsVisible="{Binding ShowUnrealCard}">
+          <Border Classes="card" IsVisible="{Binding IsUnrealAsset}">
             <StackPanel Orientation="Vertical" Spacing="8">
               <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                 <Path Grid.Column="0" Width="14" Height="14" Data="{StaticResource Icons.Diff}"/>
@@ -373,7 +311,7 @@
               </StackPanel>
               <TextBlock Classes="how"
                          IsVisible="{Binding !HasMergePlugin}"
-                         Text="Compare shows Ours and Theirs side by side in Unreal. Merge opens Unreal's merge window, which can only keep one side. GitO ships the GitBlueprintMerge plugin, which merges Blueprints, Data Assets, Data Tables and Material Instances change by change, but only for Unreal 5.8; it isn't available for this project's engine."/>
+                         Text="Compare shows Ours and Theirs in Unreal. The GitO merge plugin requires a supported asset and a matching Unreal 5.8 installation. Review both versions before choosing a file."/>
 
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Classes="flat" Height="28" Padding="10,0" Click="OnCompareInUnreal" IsEnabled="{Binding CanOpenInUnreal}"
@@ -397,7 +335,7 @@
                 </Button>
                 <Button Classes="flat" Height="28" Padding="10,0" Click="OnOpenUnrealMergeTool"
                         IsVisible="{Binding CanOpenUnrealMergeTool}" IsEnabled="{Binding CanMergeInUnreal}"
-                        ToolTip.Tip="Unreal's own merge window: keeps one side of the whole asset">
+                        ToolTip.Tip="Save a separate result in Unreal, then confirm in GitO before staging">
                   <TextBlock Text="Unreal's merge window"/>
                 </Button>
               </StackPanel>
@@ -437,44 +375,71 @@
             </StackPanel>
           </Border>
 
-          <!-- Merge -->
-          <Border Classes="card" IsVisible="{Binding !IsLevelActor}">
-            <StackPanel Orientation="Vertical" Spacing="8">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Path Width="14" Height="14" Data="{StaticResource Icons.Conflict}"/>
-                <TextBlock Text="Merge" FontWeight="SemiBold"/>
-                <Border Background="Transparent" VerticalAlignment="Center" Margin="2,0,0,0" ToolTip.ShowDelay="0"
-                        ToolTip.Tip="Ways to combine both versions yourself. Text files: the built-in editor shows both sides; you pick each changed block. Binary files (assets): only an outside program can do it, e.g. a diff/merge tool set in Preferences. For Unreal assets use Merge in Unreal above instead.">
-                  <Path Width="12" Height="12" Data="{StaticResource Icons.Info}" Fill="{DynamicResource Brush.FG2}"/>
-                </Border>
+          <!-- Tools -->
+          <UniformGrid Columns="2" ColumnSpacing="14">
+            <!-- Merge -->
+            <Border Classes="card">
+              <StackPanel Orientation="Vertical" Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Width="14" Height="14" Data="{StaticResource Icons.Conflict}"/>
+                  <TextBlock Text="Merge" FontWeight="SemiBold"/>
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Brush.FG2}"
+                           Text="Pick changes from Ours and Theirs chunk by chunk in the built-in 3-way editor."
+                           IsVisible="{Binding !IsBinary}"/>
+                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Brush.FG2}"
+                           Text="Opens the merge tool configured in Preferences › Diff/Merge Tool with Base, Ours and Theirs. Resolve there, then stage the file."
+                           IsVisible="{Binding IsBinary}"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="flat primary" Height="28" Padding="10,0" Click="OnMerge"
+                          IsVisible="{Binding State, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:ConflictFileState.UnmergedText}}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Width="12" Height="12" Data="{StaticResource Icons.Conflict}" Fill="White"/>
+                      <TextBlock Text="{DynamicResource Text.WorkingCopy.Conflicts.Merge}" Foreground="White"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="flat" Height="28" Padding="10,0" Click="OnMergeExternal"
+                          IsVisible="{Binding CanUseExternalMergeTool}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Path Width="12" Height="12" Data="{StaticResource Icons.OpenWith}"/>
+                      <TextBlock Text="{DynamicResource Text.WorkingCopy.Conflicts.MergeExternal}"/>
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
               </StackPanel>
-              <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Brush.FG2}"
-                         Text="Pick changes from Ours and Theirs chunk by chunk in the built-in 3-way editor."
-                         IsVisible="{Binding !IsBinary}"/>
-              <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Brush.FG2}"
-                         Text="Opens the merge tool configured in Preferences › Diff/Merge Tool with Base, Ours and Theirs. Resolve there, then stage the file."
-                         IsVisible="{Binding IsBinary}"/>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="flat primary" Height="28" Padding="10,0" Click="OnMerge"
-                        IsVisible="{Binding State, Mode=OneWay, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static m:ConflictFileState.UnmergedText}}">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Path Width="12" Height="12" Data="{StaticResource Icons.Conflict}" Fill="White"/>
-                    <TextBlock Text="{DynamicResource Text.WorkingCopy.Conflicts.Merge}" Foreground="White"/>
-                  </StackPanel>
-                </Button>
-                <Button Classes="flat" Height="28" Padding="10,0" Click="OnMergeExternal"
-                        ToolTip.Tip="Opens the diff/merge tool from Preferences with three files: Base (before both changes), Ours and Theirs. Save the result there, then stage the file here."
-                        IsVisible="{Binding CanUseExternalMergeTool}">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Path Width="12" Height="12" Data="{StaticResource Icons.OpenWith}"/>
-                    <TextBlock Text="{DynamicResource Text.WorkingCopy.Conflicts.MergeExternal}"/>
-                  </StackPanel>
-                </Button>
+            </Border>
+
+            <!-- LFS lock -->
+            <Border Classes="card" IsVisible="{Binding IsLFS}">
+              <StackPanel Orientation="Vertical" Spacing="8">
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                  <Path Grid.Column="0" Width="14" Height="14" Data="{StaticResource Icons.Lock}"/>
+                  <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="LFS Lock" FontWeight="SemiBold"/>
+                  <v:LoadingIcon Grid.Column="3" Width="14" Height="14" IsVisible="{Binding IsLockInfoLoading}"/>
+                </Grid>
+
+                <TextBlock FontSize="11" Foreground="{DynamicResource Brush.FG2}" TextWrapping="Wrap"
+                           Text="Not locked. Lock the file before editing so nobody else changes it in the meantime."
+                           IsVisible="{Binding !IsLocked}"/>
+                <TextBlock FontSize="11" Foreground="{DynamicResource Brush.FG2}" TextWrapping="Wrap"
+                           Text="You hold the lock on this file. Unlock it after the merge is pushed."
+                           IsVisible="{Binding IsLockedByMe}"/>
+                <TextBlock FontSize="11" Foreground="{DynamicResource Brush.FG2}" TextWrapping="Wrap" IsVisible="{Binding IsLockedByOthers}">
+                  <Run Text="{Binding Lock.Owner.Name}" Foreground="#FFF0A33A" FontWeight="SemiBold"/>
+                  <Run Text="holds the lock. Taking Ours overwrites their locked work — ask them to unlock, or force unlock if you have admin rights."/>
+                </TextBlock>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="flat" Height="28" Padding="10,0" Content="Lock" Click="OnLock" IsVisible="{Binding !IsLocked}"/>
+                  <Button Classes="flat" Height="28" Padding="10,0" Content="Unlock" Click="OnUnlock" IsVisible="{Binding IsLockedByMe}"/>
+                  <Button Classes="flat" Height="28" Padding="10,0" Click="OnForceUnlock" IsVisible="{Binding IsLockedByOthers}">
+                    <TextBlock Text="Force Unlock" Foreground="#FFF08A84"/>
+                  </Button>
+                  <Button Classes="flat" Height="28" Padding="10,0" Content="Refresh" Click="OnRefreshLock"/>
+                </StackPanel>
               </StackPanel>
-            </StackPanel>
-          </Border>
-
-
+            </Border>
+          </UniformGrid>
         </StackPanel>
       </ScrollViewer>
 

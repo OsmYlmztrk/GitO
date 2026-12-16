@@ -996,4 +996,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">제거</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">잠금 해제</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">예</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">사이드바의 브랜치 이름을 커밋 그래프와 같은 색으로 표시</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">충돌 레이더 활성화</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">사이드바에 레이더를 표시하고 잠재적인 파일 충돌을 확인합니다.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">모든 커밋</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">충돌 레이더</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">수정 중인 파일이 팀원이 최근 푸시한 브랜치에서도 변경된 경우 알립니다.</x:String>
 </ResourceDictionary>

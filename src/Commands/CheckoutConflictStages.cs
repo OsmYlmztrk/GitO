@@ -14,7 +14,7 @@ namespace SourceGit.Commands
         {
             WorkingDirectory = repo;
             Context = repo;
-            Args = $"checkout-index --stage=all --temp -- {file.Quoted()}";
+            Args = $"--literal-pathspecs checkout-index --stage=all --temp -- {file.Quoted()}";
         }
 
         public async Task<(string Base, string Ours, string Theirs)> GetResultAsync()
@@ -34,6 +34,18 @@ namespace SourceGit.Commands
                 return (null, null, null);
 
             return (ToFullPath(temps[0]), ToFullPath(temps[1]), ToFullPath(temps[2]));
+        }
+
+        public static async Task<string> ReadConflictAsync(string repo, string file)
+        {
+            var command = new CheckoutConflictStages(repo, file)
+            {
+                Args = $"--literal-pathspecs ls-files --unmerged -- {file.Quoted()}",
+            };
+            var result = await command.ReadToEndAsync().ConfigureAwait(false);
+            if (!result.IsSuccess || string.IsNullOrWhiteSpace(result.StdOut))
+                throw new IOException("Cannot verify the Git conflict. Refresh the working copy.");
+            return result.StdOut;
         }
 
         private string ToFullPath(string temp)

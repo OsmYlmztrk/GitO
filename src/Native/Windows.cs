@@ -59,7 +59,9 @@ namespace SourceGit.Native
             var dirs = new OS.Directories();
             var execFile = Environment.ProcessPath;
             var portableDir = Path.Combine(Path.GetDirectoryName(execFile)!, "data");
-            if (Directory.Exists(portableDir))
+            if (Models.UnrealEngine.TeamPreview)
+                Directory.CreateDirectory(portableDir);
+            if (Models.UnrealEngine.UsePortableData)
             {
                 dirs.ConfigDir = portableDir;
                 dirs.CacheDir = portableDir;

@@ -169,10 +169,6 @@ namespace SourceGit.ViewModels
 
         public override async Task<bool> Sure()
         {
-            // MyGitGUI: don't start when the Git account can't reach the remote (no sign-in windows).
-            if (!await _repo.EnsureRemoteAccessAsync(_selectedRemote, "Push"))
-                return false;
-
             using var lockWatcher = _repo.LockWatcher();
             ProgressDescription = $"Push {_selectedLocalBranch.Name} -> {_selectedRemoteBranch.FriendlyName} ...";
 

@@ -19,6 +19,12 @@ namespace SourceGit.Commands
 
         public async Task<Models.ConflictFileState> GetResultAsync()
         {
+            // Called for unmerged index entries. LFS may expose a valid working
+            // package (e.g. after checkout --ours) with no textual diff markers.
+            // Keep the Unreal merge actions available until Git clears the stages.
+            if (Models.UnrealEngine.IsAssetFile(_file))
+                return Models.ConflictFileState.UnmergedBinary;
+
             try
             {
                 // MyGitGUI: without an LFS merge driver git merges the pointer files as text, leaving a

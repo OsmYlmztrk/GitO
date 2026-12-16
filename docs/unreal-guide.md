@@ -19,7 +19,7 @@ This guide is for people who use GitO on Unreal Engine projects. It covers what 
 | Asset | Merged change by change | Listed for you to decide (can't be taken from theirs yet) |
 |---|---|---|
 | **Blueprint** (also Widget and Anim Blueprints) | nodes, wires, pin values, node settings, member variables, function graphs (add, remove, rename), Class Defaults, Class Settings, properties of components that exist on both sides, widget and slot settings, widgets added to an existing panel | parent class, interfaces, event graphs and state machines added or removed, components added/removed/moved, widgets removed or moved, widget animations |
-| **Data Asset** | every editable property | asset class change, instanced objects |
+| **Data Asset** | every editable property; struct fields and array elements one by one (an array where an element was inserted, removed or moved before the end is one value) | asset class change, instanced objects |
 | **Data Table** | rows added or removed, every row field | row struct change |
 | **Material Instance** | parameter values, static switches, parent, base property overrides | material layers, static component masks |
 
@@ -46,6 +46,7 @@ GitO ships the GitBlueprintMerge plugin (built for UE 5.8) and copies it on star
 - Unreal loads it from there only while GitO merges (`-PLUGIN=... -EnablePlugins=GitBlueprintMerge`). When you open your project normally, the plugin isn't loaded.
 - Your `.uproject` and `Plugins` folder are never changed, so teammates who don't use GitO see no difference.
 - To reinstall it, close Unreal, delete that folder and start GitO again.
+- **Don't install the plugin yourself** (not into the project's or the engine's `Plugins` folder, not from the GitO source code). A second copy can keep Unreal from starting when GitO merges. The conflict panel lists such copies with a **Show** button: close Unreal and delete them.
 
 ### Engine versions
 
@@ -158,8 +159,11 @@ If the plugin can't read the asset (for example a level), GitO opens Unreal's ow
 | No **Unreal Editor** card on a `.uasset` conflict | GitO didn't find a `.uproject` above the asset's folder. Check the asset is inside the project folder. |
 | "Unreal Editor for this project's engine version was not found." | Check the `EngineAssociation` in the `.uproject` matches an installed engine (`5.8` for a Launcher install). For a source build, run `Setup.bat` once so it registers. |
 | **Merge in Unreal** opens Unreal's "keep one side" window | The project isn't on UE 5.8 from the Launcher, or the asset type isn't supported. The card's text tells you which. |
-| Plugin folder missing | Start GitO once (it copies the plugin on startup). If Unreal was running, close it and start GitO again. |
+| Plugin folder missing | GitO copies the plugin on startup and again when you open a conflicted asset. If the card says GitO couldn't set it up, close Unreal and start GitO again. |
+| "A second copy of the merge plugin can keep Unreal from starting" | You (or a teammate) installed GitBlueprintMerge by hand. Close Unreal, press **Show** and delete that folder. If it is in the project, also remove it from Git. |
+| "Unreal stopped before GitO's merge plugin started" | Unreal couldn't load the project or a plugin. Open the project in Unreal once to see the error; the message names the log and its last error. |
 | "cannot be saved as it has only been partially loaded" | The asset is open in another Unreal editor. Close the editor and run the merge again. |
+| "calls the function ..., which this editor build doesn't have" | The other branch added or changed C++ that your editor isn't built with yet. Build the project's C++ (the merged source is already in your working copy), then run **Merge in Unreal** again. |
 | Unreal closed before the merge finished | Read the log at `%TEMP%\MyGitGUI\Unreal\last-merge.log`. Project errors unrelated to the asset can appear there too; the merge result is what counts. |
 | The first merge is slow | Unreal compiles shaders and loads the project the first time, like a normal editor start. |
 | Windows SmartScreen warns about the setup | The installer isn't code-signed yet: "More info" → "Run anyway". |

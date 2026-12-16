@@ -1075,4 +1075,10 @@
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">Remove</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">Unlock</x:String>
   <x:String x:Key="Text.Yes" xml:space="preserve">Yes</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">Color sidebar branch names like the commit graph</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">Enable conflict radar</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">Shows the radar in the sidebar and checks for potential file conflicts when enabled.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">All Commits</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">Conflict Radar</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">Warns when files you are changing were also changed on branches recently pushed by teammates.</x:String>
 </ResourceDictionary>

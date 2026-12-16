@@ -54,7 +54,7 @@ public:
 private:
 	void Open(TSharedPtr<SWindow> RootWindow, bool bIsRunningStartupDialog)
 	{
-		if (bIsRunningStartupDialog || Window.IsValid())
+		if (bIsRunningStartupDialog || Window.IsValid() || bQuitting)
 			return;
 
 		if (bLevelMode)
@@ -202,11 +202,13 @@ private:
 
 	void Quit()
 	{
+		if (bQuitting)
+			return;
+		bQuitting = true;
 		// The report tells MyGitGUI whether a result was written (cancel = not written).
 		if (Session.IsValid() && !ReportFile.IsEmpty())
 			Session->WriteReport(ReportFile);
 
-		bQuitting = true;
 		if (LevelSession.IsValid())
 		{
 			if (!LevelSession->WasWritten())
@@ -220,7 +222,19 @@ private:
 
 		UE_LOG(LogGitBlueprintMergeUI, Display, TEXT("Merge window closed (%s)."), Session.IsValid() && Session->WasWritten() ? TEXT("merged") : TEXT("not merged"));
 
-		GEngine->DeferredCommands.Add(TEXT("QUIT_EDITOR"));
+		// Let Slate finish OnWindowClosed before releasing graph editors and transaction
+		// delegates. ResetLoaders must run while the UObject array is still available.
+		Window.Reset();
+		MergeWidget.Reset();
+		TSharedPtr<GitBlueprintMerge::FMergeSession> Closing = MoveTemp(Session);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+			[Closing = MoveTemp(Closing)](float) mutable
+			{
+				Closing.Reset();
+				if (GEngine)
+					GEngine->DeferredCommands.Add(TEXT("QUIT_EDITOR"));
+				return false;
+			}));
 	}
 
 	TSharedPtr<GitBlueprintMerge::FMergeSession> Session;

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- AvaloniaUI/Avalonia.Controls.DataGrid 11.3.13 @ f5a676546cbe80f7ecbf0908336d3f29bd494c75
+       Local change: Utils/ReflectionHelper.cs avoids dynamic generic construction for AOT. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <Version>11.3.13</Version>
+    <!-- Avalonia.Base requires the upstream public key for its friend assembly. -->
+    <SignAssembly>true</SignAssembly>
+    <DelaySign>true</DelaySign>
+    <AssemblyOriginatorKeyFile>avalonia.public.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaXaml Include="Themes/**/*.xaml" />
+    <PackageReference Include="Avalonia" Version="11.3.13" />
+  </ItemGroup>
+</Project>

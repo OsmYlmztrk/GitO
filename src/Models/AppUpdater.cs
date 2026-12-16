@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Velopack;
@@ -39,11 +40,26 @@ namespace SourceGit.Models
         /// <summary>Downloads the release (delta when possible), then closes GitO, installs it and restarts.</summary>
         public static async Task DownloadAndRestartAsync(Version ver, Action<int> progress)
         {
-            await Manager.DownloadUpdatesAsync(ver.Update, progress).ConfigureAwait(false);
+            await DownloadAsync(ver, progress).ConfigureAwait(false);
             Manager.ApplyUpdatesAndRestart(ver.Update.TargetFullRelease);
         }
 
-        private static UpdateManager Manager => _manager ??= new UpdateManager(new GithubSource(RepositoryUrl, null, false));
-        private static UpdateManager _manager = null;
+        public static async Task DownloadAsync(Version ver, Action<int> progress = null)
+        {
+            await _downloadLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var pending = Manager.UpdatePendingRestart;
+                if (pending == null || pending.Version < ver.Update.TargetFullRelease.Version)
+                    await Manager.DownloadUpdatesAsync(ver.Update, progress).ConfigureAwait(false);
+            }
+            finally
+            {
+                _downloadLock.Release();
+            }
+        }
+
+        private static readonly SemaphoreSlim _downloadLock = new(1, 1);
+        private static readonly UpdateManager Manager = new(new GithubSource(RepositoryUrl, null, false));
     }
 }

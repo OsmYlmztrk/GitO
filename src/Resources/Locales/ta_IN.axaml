@@ -658,4 +658,10 @@
   <x:String x:Key="Text.Worktree.Lock" xml:space="preserve">பூட்டு</x:String>
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">நீக்கு</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">திற</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">பக்கப்பட்டியில் கிளைப் பெயர்களை கமிட் வரைபடத்தைப் போல வண்ணமிடு</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">முரண்பாடு ரேடாரை இயக்கு</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">பக்கப்பட்டியில் ரேடாரைக் காட்டி, சாத்தியமான கோப்பு முரண்பாடுகளைச் சரிபார்க்கும்.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">அனைத்து கமிட்களும்</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">முரண்பாடு ரேடார்</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">நீங்கள் மாற்றும் கோப்புகளை அணியினர் சமீபத்தில் புஷ் செய்த கிளைகளிலும் மாற்றியிருந்தால் எச்சரிக்கும்.</x:String>
 </ResourceDictionary>

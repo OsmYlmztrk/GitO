@@ -666,4 +666,10 @@
   <x:String x:Key="Text.Worktree.Lock" xml:space="preserve">Заблокувати</x:String>
   <x:String x:Key="Text.Worktree.Remove" xml:space="preserve">Видалити</x:String>
   <x:String x:Key="Text.Worktree.Unlock" xml:space="preserve">Розблокувати</x:String>
+  <x:String x:Key="Text.Preferences.General.ColorBranchesByGraph" xml:space="preserve">Забарвлювати назви гілок на бічній панелі як на графі комітів</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar" xml:space="preserve">Увімкнути радар конфліктів</x:String>
+  <x:String x:Key="Text.Preferences.General.ConflictRadar.Tip" xml:space="preserve">Показує радар на бічній панелі та перевіряє можливі конфлікти файлів.</x:String>
+  <x:String x:Key="Text.Repository.AllCommits" xml:space="preserve">Усі коміти</x:String>
+  <x:String x:Key="Text.ConflictRadar" xml:space="preserve">Радар конфліктів</x:String>
+  <x:String x:Key="Text.ConflictRadar.Tip" xml:space="preserve">Попереджає, коли файли, які ви редагуєте, також змінено в гілках, нещодавно надісланих вашими колегами.</x:String>
 </ResourceDictionary>
