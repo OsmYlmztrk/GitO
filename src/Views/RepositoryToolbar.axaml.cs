@@ -16,6 +16,17 @@ namespace SourceGit.Views
         public RepositoryToolbar()
         {
             InitializeComponent();
+            GitHubButton.IsVisible = OperatingSystem.IsWindows();
+            DataContextChanged += (_, _) => GitHubLabel.Text = "GitHub";
+        }
+
+        private async void OpenGitHubAccounts(object sender, RoutedEventArgs e)
+        {
+            if (DataContext is ViewModels.Repository repo && TopLevel.GetTopLevel(this) is Window owner)
+                await new GitHubAccountsWindow(repo, label =>
+                {
+                    if (DataContext == repo) GitHubLabel.Text = label;
+                }).ShowDialog(owner);
         }
 
         private void OpenWithExternalTools(object sender, RoutedEventArgs ev)

@@ -9,6 +9,7 @@ namespace SourceGit.Commands
             WorkingDirectory = repo;
             Context = repo;
             SSHKey = remote.PrivateSSHKey;
+            ConfigureRemote(remote.URL);
 
             var builder = new StringBuilder(512);
             builder.Append("fetch --progress --verbose ");
@@ -25,6 +26,7 @@ namespace SourceGit.Commands
             WorkingDirectory = repo;
             Context = repo;
             SSHKey = remote.PrivateSSHKey;
+            ConfigureRemote(remote.URL);
             RaiseError = false;
             AllowInteractiveAuthentication = false;
             Args = $"fetch --progress --verbose {remote.Name}";
@@ -35,6 +37,7 @@ namespace SourceGit.Commands
             WorkingDirectory = repo;
             Context = repo;
             SSHKey = remote.PrivateSSHKey;
+            ConfigureRemote(remote.URL);
             Args = $"fetch --progress --verbose {remote.Name} {remoteBranch.Name}:{local.Name}";
         }
     }

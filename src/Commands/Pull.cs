@@ -9,6 +9,7 @@ namespace SourceGit.Commands
             WorkingDirectory = repo;
             Context = repo;
             SSHKey = remote.PrivateSSHKey;
+            ConfigureRemote(remote.URL);
 
             var builder = new StringBuilder(512);
             builder

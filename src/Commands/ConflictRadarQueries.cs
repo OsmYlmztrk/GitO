@@ -165,7 +165,9 @@ namespace SourceGit.Commands
         {
             WorkingDirectory = repo;
             Context = repo;
+            LfsRemote = remote;
             Args = $"lfs locks --verify --json --remote={remote}";
+            AllowInteractiveAuthentication = false;
             RaiseError = false;
         }
 

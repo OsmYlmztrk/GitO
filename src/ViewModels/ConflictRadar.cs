@@ -511,7 +511,7 @@ namespace SourceGit.ViewModels
             }
 
             // Server without --verify support: split by owner name.
-            var all = await new Commands.LFS(repoPath) { RaiseError = false }.GetLocksAsync(remote).ConfigureAwait(false);
+            var all = await Commands.LFS.Background(repoPath).GetLocksAsync(remote).ConfigureAwait(false);
             _cachedMyLocks = all.FindAll(x => x.Owner?.Name == _myName);
             _cachedOtherLocks = all.FindAll(x => x.Owner?.Name != _myName);
         }

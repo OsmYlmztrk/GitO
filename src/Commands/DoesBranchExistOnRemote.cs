@@ -8,6 +8,7 @@ namespace SourceGit.Commands
         {
             WorkingDirectory = repo;
             SSHKey = remote.PrivateSSHKey;
+            ConfigureRemote(remote.URL);
             RaiseError = false;
             Args = $"ls-remote {remote.Name} {branch.Name}";
         }

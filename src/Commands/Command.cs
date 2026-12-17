@@ -38,6 +38,37 @@ namespace SourceGit.Commands
         public bool RaiseError { get; set; } = true;
         public Models.ICommandLog Log { get; set; } = null;
 
+        protected void ConfigureRemote(string url)
+        {
+            if (OperatingSystem.IsWindows() && GitHubAccounts.IsGitHub(url))
+            {
+                _github = true;
+                _githubUrl = url;
+                AllowInteractiveAuthentication = false;
+            }
+        }
+
+        private bool _github;
+        private string _githubUrl;
+        protected string LfsRemote { get; set; }
+
+        private async Task<ProcessStartInfo> NetworkStartAsync()
+        {
+            if (OperatingSystem.IsWindows() && !string.IsNullOrEmpty(LfsRemote))
+            {
+                var url = await new GitHubAccounts(WorkingDirectory).RemoteUrlAsync(LfsRemote).ConfigureAwait(false);
+                ConfigureRemote(url);
+            }
+            var start = CreateGitStartInfo(true);
+            if (_github)
+            {
+                var target = GitHubAccounts.Parse("", _githubUrl);
+                var store = await new GitHubAccounts(WorkingDirectory).ResolveAsync(target).ConfigureAwait(false);
+                if (store != null) start.Environment["GCM_NAMESPACE"] = store;
+            }
+            return start;
+        }
+
         public async Task<bool> ExecAsync()
         {
             Log?.AppendLine($"$ git {Args}\n");
@@ -45,7 +76,8 @@ namespace SourceGit.Commands
             var errs = new List<string>();
 
             using var proc = new Process();
-            proc.StartInfo = CreateGitStartInfo(true);
+            proc.StartInfo = await NetworkStartAsync().ConfigureAwait(false);
+            if (CancellationToken.IsCancellationRequested) return false;
             proc.OutputDataReceived += (_, e) => HandleOutput(e.Data, errs);
             proc.ErrorDataReceived += (_, e) => HandleOutput(e.Data, errs);
 
@@ -101,6 +133,8 @@ namespace SourceGit.Commands
                 if (RaiseError)
                 {
                     var errMsg = string.Join("\n", errs).Trim();
+                    if (_github)
+                        errMsg = GitHubAccounts.ExplainFailure(errMsg);
                     if (!string.IsNullOrEmpty(errMsg))
                         RaiseException(errMsg);
                 }
@@ -137,7 +171,7 @@ namespace SourceGit.Commands
         protected async Task<Result> ReadToEndAsync()
         {
             using var proc = new Process();
-            proc.StartInfo = CreateGitStartInfo(true);
+            proc.StartInfo = await NetworkStartAsync().ConfigureAwait(false);
 
             try
             {

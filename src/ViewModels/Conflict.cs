@@ -266,7 +266,7 @@ namespace SourceGit.ViewModels
             Dispatcher.UIThread.Post(() => IsLockInfoLoading = true);
 
             _userName = await new Commands.Config(_repo.FullPath).GetAsync("user.name").ConfigureAwait(false);
-            var locks = await new Commands.LFS(_repo.FullPath).GetLocksAsync(_remote).ConfigureAwait(false);
+            var locks = await Commands.LFS.Background(_repo.FullPath).GetLocksAsync(_remote).ConfigureAwait(false);
             var found = locks.Find(x => x.Path == _change.Path);
 
             Dispatcher.UIThread.Post(() =>

@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="SourceGit.Views.GitHubAccountsWindow" Title="GitO  ·  GitHub"
+        Width="570" Height="552" MinWidth="490" MinHeight="440"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Contents}">
+  <Grid Margin="22" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="GitHub hesapları" FontSize="20" Classes="bold" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Content="Yenile" Click="Refresh" Padding="12,6"/>
+    </Grid>
+    <TextBlock Grid.Row="1" x:Name="Author" Margin="0,8,0,14" Opacity="0.75" TextTrimming="CharacterEllipsis"/>
+    <ComboBox Grid.Row="2" x:Name="Targets" HorizontalAlignment="Stretch" Margin="0,0,0,12"/>
+    <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel x:Name="Rows" Spacing="8"/>
+    </ScrollViewer>
+    <TextBlock Grid.Row="4" x:Name="Notice" TextWrapping="Wrap" Margin="0,12" MinHeight="38"/>
+    <Grid Grid.Row="5" ColumnDefinitions="*,Auto">
+      <TextBox x:Name="Login" Watermark="GitHub kullanıcı adı" MaxLength="39" VerticalContentAlignment="Center"/>
+      <Button Grid.Column="1" Content="+ Hesap ekle" Padding="12,7" Margin="8,0,0,0" Click="Add"/>
+    </Grid>
+    <Grid Grid.Row="6" ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+      <Button x:Name="Reset" Content="Genel ayara dön" Click="UseDefault" Padding="10,6"/>
+      <Button Grid.Column="1" Content="Kapat" Click="Dismiss" Padding="16,6"/>
+    </Grid>
+  </Grid>
+</Window>

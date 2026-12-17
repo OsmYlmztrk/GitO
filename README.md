@@ -10,7 +10,7 @@ GitO is based on [SourceGit](https://github.com/sourcegit-scm/sourcegit), an ope
 
 Use [GitO-win-Setup.exe](https://github.com/OsmYlmztrk/GitO/releases/latest/download/GitO-win-Setup.exe) for automatic updates. On 0.1.0, approve this upgrade once. From 0.2.0, the daily startup check downloads new releases in the background and Velopack installs them at the next launch. Turning off startup checks prevents new automatic downloads. Portable copies require a manual upgrade.
 
-GitO 0.2.0 includes [gito-cli](unreal/CLI_AGENT.md) and experimental UE 5.8 merge tools. The native four-file merge and OFPA level workflow are disabled. The account switcher is unavailable in this build. Existing identities are preserved in settings. Use a separate checkout to test project-specific dependencies before relying on merge results.
+GitO 0.2.1 includes [gito-cli](unreal/CLI_AGENT.md) and experimental UE 5.8 merge tools. The native four-file merge and OFPA level workflow are disabled. Use the GitHub button to choose a saved HTTPS login per repository, sign in or test read access. Your commit author stays unchanged. On Windows GitO checks both Git and git credential namespaces for the selected login. If both contain it, the configured namespace takes priority. Custom namespaces remain isolated. No global Git settings are changed. Use a separate checkout to test project-specific dependencies before relying on merge results.
 
 ## Features added by GitO
 

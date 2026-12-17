@@ -13,6 +13,13 @@ namespace SourceGit.Commands
             Context = repo;
         }
 
+        // Cached lock refreshes must never open an account picker or askpass.
+        public static LFS Background(string repo) => new LFS(repo)
+        {
+            AllowInteractiveAuthentication = false,
+            RaiseError = false,
+        };
+
         public async Task<bool> InstallAsync()
         {
             Args = "lfs install --local";
@@ -32,18 +39,21 @@ namespace SourceGit.Commands
 
         public async Task FetchAsync(string remote)
         {
+            LfsRemote = remote;
             Args = $"lfs fetch {remote}";
             await ExecAsync().ConfigureAwait(false);
         }
 
         public async Task PullAsync(string remote)
         {
+            LfsRemote = remote;
             Args = $"lfs pull {remote}";
             await ExecAsync().ConfigureAwait(false);
         }
 
         public async Task PushAsync(string remote)
         {
+            LfsRemote = remote;
             Args = $"lfs push {remote}";
             await ExecAsync().ConfigureAwait(false);
         }
@@ -56,6 +66,7 @@ namespace SourceGit.Commands
 
         public async Task<List<Models.LFSLock>> GetLocksAsync(string remote)
         {
+            LfsRemote = remote;
             Args = $"lfs locks --json --remote={remote}";
 
             var rs = await ReadToEndAsync().ConfigureAwait(false);
@@ -77,12 +88,14 @@ namespace SourceGit.Commands
 
         public async Task<bool> LockAsync(string remote, string file)
         {
+            LfsRemote = remote;
             Args = $"lfs lock --remote={remote} {file.Quoted()}";
             return await ExecAsync().ConfigureAwait(false);
         }
 
         public async Task<bool> UnlockAsync(string remote, string file, bool force)
         {
+            LfsRemote = remote;
             var builder = new StringBuilder();
             builder
                 .Append("lfs unlock --remote=")
@@ -96,6 +109,7 @@ namespace SourceGit.Commands
 
         public async Task<bool> UnlockMultipleAsync(string remote, List<string> files, bool force)
         {
+            LfsRemote = remote;
             var builder = new StringBuilder();
             builder
                 .Append("lfs unlock --remote=")
