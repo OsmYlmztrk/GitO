@@ -1,8 +1,12 @@
 # GitO
 
-A Windows Git client for Unreal Engine teams. Review changes across branches, manage Git LFS locks and resolve supported Blueprint conflicts with the bundled Unreal Engine 5.8 plugin.
+A Git client for Unreal Engine teams. Review changes across branches, manage Git LFS locks and resolve supported Blueprint conflicts with the Unreal Engine 5.8 plugin bundled on Windows.
 
 **[Download GitO for Windows x64](https://github.com/OsmYlmztrk/GitO/releases/latest/download/GitO-win-Setup.exe)** · [All releases](https://github.com/OsmYlmztrk/GitO/releases) · [Unreal setup guide](docs/unreal-guide.md) · [CLI guide (Türkçe)](unreal/CLI_AGENT.md)
+
+**[Download GitO for Linux x64 (preview)](https://github.com/OsmYlmztrk/GitO/releases/download/v0.2.1/GitO-0.2.1-linux-x64.tar.gz)** � [Linux setup (T�rk�e)](LINUX.md)
+
+On a glibc-based x86_64 desktop with Git and X11 or XWayland, extract the archive and run `./GitO/GitO`. The preview includes the CLI and .NET runtime. Automatic updates and the Unreal Blueprint merge plugin are unavailable on Linux. Desktop launch still needs testing.
 
 ## What's new in [v0.2.1](https://github.com/OsmYlmztrk/GitO/releases/tag/v0.2.1)
 

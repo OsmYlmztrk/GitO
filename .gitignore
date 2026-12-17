@@ -45,3 +45,5 @@ SourceGit.app/
 build.command
 src/Properties/launchSettings.json
 *.lscache
+
+/artifacts/GitO-*-linux-x64.tar.gz*
