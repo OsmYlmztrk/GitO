@@ -4,9 +4,16 @@ A Git client for Unreal Engine teams. Review changes across branches, manage Git
 
 **[Download GitO for Windows x64](https://github.com/OsmYlmztrk/GitO/releases/latest/download/GitO-win-Setup.exe)** · [All releases](https://github.com/OsmYlmztrk/GitO/releases) · [Unreal setup guide](docs/unreal-guide.md) · [CLI guide (Türkçe)](unreal/CLI_AGENT.md)
 
-**[Download GitO for Linux x64 (preview)](https://github.com/OsmYlmztrk/GitO/releases/download/v0.2.1/GitO-0.2.1-linux-x64.tar.gz)** � [Linux setup (T�rk�e)](LINUX.md)
+**[Download GitO for Linux x64 (preview)](https://github.com/OsmYlmztrk/GitO/releases/download/v0.2.1/GitO-0.2.1-linux-x64.tar.gz)** · [Linux setup (Türkçe)](LINUX.md)
 
 On a glibc-based x86_64 desktop with Git and X11 or XWayland, extract the archive and run `./GitO/GitO`. The preview includes the CLI and .NET runtime. Automatic updates and the Unreal Blueprint merge plugin are unavailable on Linux. Desktop launch still needs testing.
+
+## In development on main
+
+- **Review Unreal merge decisions.** Inspect the base, both branches and the proposed result alongside the reason for each choice. Check which changes still need human review.
+- **Compare external actors.** The CLI groups One File Per Actor conflicts by map. With the development UE 5.8 plugin, run `level-analyze` on a conflicted actor to compare changes without writing to the map or staging files. [CLI instructions](unreal/CLI_AGENT.md#harici-aktörleri-karşılaştırma) · [Level analysis tests](unreal/lab/level09.md)
+
+These changes are experimental and are not included in the v0.2.1 downloads.
 
 ## What's new in [v0.2.1](https://github.com/OsmYlmztrk/GitO/releases/tag/v0.2.1)
 
