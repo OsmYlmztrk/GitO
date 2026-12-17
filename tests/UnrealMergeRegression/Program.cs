@@ -134,6 +134,88 @@ try
     try { plan.Resolve("{\"id\":\"old\"," + payload[1..]); throw new Exception("Duplicate JSON key accepted"); }
     catch (System.Text.Json.JsonException) {}
     Check(true,"duplicate JSON field rejected");
+    var evidence = new GitDecisionContext("unavailable","not_merge",null,null,null);
+    var folder = Directory.CreateDirectory(Path.Combine(root.FullName,"session")).FullName;
+    Check(UnrealDecisionReview.Read(folder)==null,"legacy session without review");
+    var pendingReview = reordered.Review(report,evidence);
+    pendingReview.Write(folder);
+    Check(UnrealDecisionReview.Read(folder).Changes.All(c=>c.Choice==null && c.Result==null),"no invented result");
+    string Explained(string reason) => System.Text.Json.JsonSerializer.Serialize(new { id=plan.Id,
+        decisions=plan.Decisions.Select(d=>new { id=d.Id, choice="theirs", reason }) });
+    var explained = reordered.Resolve(Explained("Review İ"),out var reasons);
+    var proposed = reordered.Review(report,evidence,explained,reasons);
+    proposed.Write(folder);
+    var snapshotReview = UnrealDecisionReview.Read(folder);
+    Check(snapshotReview.Status=="planned" && snapshotReview.Changes.All(c=>c.Reason=="Review İ" && c.Result==c.Theirs),
+        "reason survives group renumbering and snapshot replacement");
+    foreach (var invalid in new[] { Explained("two\nlines"), Explained(new string('a',501)), Explained("x").Replace("\"reason\"", "\"other\"") })
+    {
+        try { reordered.Resolve(invalid); throw new Exception("Invalid reason accepted"); }
+        catch (InvalidDataException) {}
+    }
+    Check(true,"multiline, oversized and unknown fields rejected");
+    (proposed with { Status="verified" }).Write(folder);
+    Check(UnrealDecisionReview.Read(folder)==null,"verified snapshot without digest rejected");
+    File.WriteAllText(Path.Combine(folder,"review.json"),"{");
+    Check(UnrealDecisionReview.Read(folder)==null,"partial snapshot ignored");
+    var deleted = report.Changes.Single(c=>c.Key=="prop/Count");
+    deleted.Original="10";
+    deleted.Ours=null;
+    deleted.Theirs="12";
+    var blocked = new UnrealDecisionPlan(input,report);
+    Check(blocked.Review(report,evidence).Changes.Single(c=>c.Key==deleted.Key).RequiresHuman,"delete/edit flagged");
+    try { blocked.Resolve(payload.Replace(plan.Id,blocked.Id)); throw new Exception("Delete/edit accepted"); }
+    catch (InvalidDataException e) when (e.Message.Contains("manual review")) {}
+    Check(true,"delete/edit cannot proceed with a filled plan");
+    var factLog = Path.Combine(folder,"facts.log");
+    const string factPrefix = "LogGitBlueprintMergeTestCase: Display: FACT ";
+    var assetReport = new BlueprintMergeReport { Kind="Data Asset", Changes=[
+        new() { Key="prop/ExplicitAssets", Resolution="ours", Ours="(\"/Game/A.A\",\"/Game/B.B\")" }] };
+    string[] values = ["item/ExplicitAssets[0] = /Game/A.A","item/ExplicitAssets[1] = /Game/B.B"];
+    void Facts(params string[] rows) => File.WriteAllLines(factLog, rows.Select(row=>factPrefix+row));
+    void RejectFacts(params string[] rows)
+    {
+        Facts(rows);
+        try { BlueprintVerification.CheckFacts(factLog,assetReport); throw new Exception("Bad snapshot accepted"); }
+        catch (InvalidDataException) {}
+    }
+    Facts(values);
+    Check(BlueprintVerification.CheckFacts(factLog,assetReport)==1,"exact reference array reopened");
+    RejectFacts(values[0]);
+    RejectFacts(values[0],values[1],values[1]);
+    RejectFacts(values[0],values[1],"item/ExplicitAssets[2] = /Game/C.C");
+    RejectFacts("item/ExplicitAssets[0] = /Game/B.B","item/ExplicitAssets[1] = /Game/A.A");
+    Check(true,"missing, duplicate, extra and reordered references rejected");
+    assetReport.Changes=[new() { Key="row/A/Tag", Resolution="theirs", Theirs="abc" }];
+    assetReport.Kind="Data Table";
+    RejectFacts("row/A/Tag = xyz");
+    RejectFacts("row/B/Tag = abc");
+    Check(true,"changed or absent table fields rejected");
+    const string actorPath = "Game/Content/__ExternalActors__/Maps/A/5/UI/ACTOR.uasset";
+    Check(LevelAnalysis.LevelPath(actorPath)=="Game/Content/Maps/A.umap" &&
+        LevelAnalysis.LevelPath(actorPath.Replace("Actors","Objects"))==null &&
+        LevelAnalysis.LevelPath(actorPath.Replace("Maps",".."))==null, "actor mount and invalid paths");
+    var levelFile = Path.Combine(folder,"level.json");
+    var twin = new { path=actorPath,actorGuid=Guid.NewGuid(),label="Twin",result="analyzed",
+        inBase=true,inOurs=true,inTheirs=true,existenceConflict=false,changes=Array.Empty<object>() };
+    var second = twin with {path=actorPath.Replace("ACTOR","SECOND")};
+    Dictionary<string,string[]> stages09 = new() { [actorPath]=["1","2","3"],[second.path]=["1","2","3"] };
+    void WriteLevel(Guid guid,bool written=false,bool present=true) => File.WriteAllText(levelFile,
+        System.Text.Json.JsonSerializer.Serialize(new {levelProtocol=1,level="/Game/Maps/A",written,
+            problems=Array.Empty<string>(),actors=new[]{twin,second with {actorGuid=guid,inBase=present}}}));
+    System.Text.Json.JsonElement ReadLevel() => LevelAnalysis.Read(levelFile,"/Game/Maps/A",stages09);
+    WriteLevel(Guid.NewGuid());
+    var comparison = LevelAnalysis.Review(ReadLevel());
+    comparison.Write(folder);
+    Check(UnrealDecisionReview.Read(folder).Changes.Select(c=>c.Key).Distinct().Count()==2,
+        "same label actors retained by GUID in desktop review");
+    foreach (var scenario in new[]{"duplicate","written","presence"})
+    {
+        WriteLevel(scenario=="duplicate"?twin.actorGuid:Guid.NewGuid(),scenario=="written",scenario!="presence");
+        try { ReadLevel(); throw new Exception("Bad actor report accepted"); }
+        catch (InvalidDataException) {}
+    }
+    Check(true,"duplicate GUID, written result and inconsistent presence refused");
     async Task Reject(Func<Task<bool>> stage)
     {
         try { await guard.ApplyAsync(output,stage); }

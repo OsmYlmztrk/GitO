@@ -1,5 +1,9 @@
 # GitO Unreal merge yol haritası
 
+## 17 Aralık 2026 · Karar incelemesi
+
+[GitO 0.2.1 paket testi](lab/UE58-021.md) geçti. AI-07 ayrı geliştirme derlemesinde doğrulandı. [AI-08 paket testleri](lab/MATRIX.md) ve [AI-09 salt okunur analizi](lab/level09.md) tamamlandı. [AI-10](lab/light10.md) izole kopyalarda sınanıyor.
+
 ## GitO 0.2.0 · Windows x64
 
 Kurulum paketi ve CLI, önizlemede doğrulanan UE 5.8 eklentisini ve merge kontrollerini kullanır. Yerleşik dört dosyalı merge ve OFPA kapalıdır. Projeye özgü bağımlılık testleri devam ediyor. 1.0.1-preview.1 ayrı bir dahili test paketidir.
@@ -8,7 +12,7 @@ Kurulum paketi ve CLI, önizlemede doğrulanan UE 5.8 eklentisini ve merge kontr
 
 [GitO 1.0.1 Team Preview 1](TEAM_PREVIEW.md) · [CLI ve kurtarma](CLI_AGENT.md) · [Kanıtlar](lab/RESULTS.md). Windows x64 ve UE 5.8 için ayrı taşınabilir paket. Mevcut genel sürüm, prebuilt ve kurulu eklenti değişmedi. Yerleşik dört dosyalı merge önizlemede kapalı. Gerçek proje bağımlılıkları ve genel dağıtım kabulü açık.
 
-[Kanban panosunu aç](KANBAN.html) · 16 Aralık 2026 başlangıç görünümü. Kart değişiklikleri tarayıcıda saklanır.
+[Kanban panosunu aç](KANBAN.html) · 17 Aralık 2026 başlangıç görünümü. Kart değişiklikleri tarayıcıda saklanır.
 
 15 Aralık 2026 • Sürüm numaraları hedeftir. İşaretli maddeler GitO kaynak kodunda uygulanmıştır. Yayın için gerçek UE testi gerekir.
 
@@ -45,7 +49,11 @@ Kurulum paketi ve CLI, önizlemede doğrulanan UE 5.8 eklentisini ve merge kontr
 - [x] AI-02 ortak kayıt ve stage işlemini GUI'den ayır. AI-03 kalıcı oturum, sıralı olaylar, bağımsız işçi ve güvenli geri yüklemeyi sına.
 - [x] AI-04 ve AI-05 ile Blueprint planını önizle. Ayrı süreçte 19 değişikliği denetle ve yalnızca onaylanan SHA-256 değerindeki adayı stage et.
 - [x] AI-06 için More → AI Merge ile çalışan ve tamamlanan işlemleri göster. GitO kapatılıp açıldığında olayları yeniden oku.
-- [ ] AI-07 karar incelemesi, ilişkili commit'ler ve karar gerekçeleri. Öncesinde ekip testindeki veri kaybı veya çökme bulgularını ele al.
+- [x] AI-07 salt okunur karar incelemesi. More → AI Merge altında Git geçmişi, dört değer, gerekçe ve doğrulanmış aday özeti gösteriliyor. Silme/düzenleme uyuşmazlığı insan incelemesine ayrılıyor. [Testler](lab/RESULTS.md)
+- [x] AI-08 [destek matrisi](lab/MATRIX.md). Beş ek paket türünde önizleme, yeniden açma, onay ve ret kontrolleri çalıştırıldı.
+- [x] AI-09 harici aktörleri seviyeye göre grupla. GUID, bileşen, alan, varlık ve üç sürüm değerlerini CLI ve masaüstünde göster.
+- [ ] AI-10 izole sahne birleştirmesi. İki ışık, eksik bileşen ve UnrealEditor-Cmd içinde kaydedilmemiş değişiklik deneyleri geçti. Etkileşimli editör, GitO içinden aday üretimi, çoklu paket geri alma ve açık onayla stage kabulü bekliyor.
+- [ ] Etkileşimli karar değişiklikleri için oturum sürümü, güvenli duraklatma ve iptal ekle.
 
 - [x] MyNewGitGUI kaynaklarını al ve izole derleme betiği oluştur. Betik kurulu eklentiyi ve dağıtım klasörünü değiştirmez.
 - [x] Kaynak sürümü 0.2.0 için ayrı derleme al. [BuildId, protokol 2, DLL özeti ve iki yönlü dizi testi](lab/RESULTS.md) kaydedildi.

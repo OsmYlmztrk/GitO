@@ -4,7 +4,7 @@ using System.Text.Json;
 using SourceGit.Models;
 
 var format = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
-string[] commands = ["capabilities", "status", "conflicts", "doctor", "analyze", "preview", "validate", "apply", "sessions", "session", "recover"];
+string[] commands = ["capabilities", "status", "conflicts", "level-analyze", "doctor", "analyze", "preview", "validate", "apply", "sessions", "session", "recover"];
 var options = args.ToList();
 var repo = Environment.CurrentDirectory;
 string session = null;
@@ -58,6 +58,20 @@ async Task<string> Git(params string[] argv)
     return Encoding.UTF8.GetString(buffer.ToArray()).TrimEnd('\n','\r');
 }
 
+async Task ExtractRevision(string target, string oid, string destination)
+{
+    await using (var file=File.Create(destination))
+        await Run("git",["cat-file","--filters","--path="+target,oid],file);
+    UnrealMergeGuard.Validate(destination);
+    if (long.Parse(await Git("cat-file","-s",oid)) < 1024)
+    {
+        var pointer = await Git("cat-file","blob",oid);
+        if (pointer.StartsWith("version https://git-lfs.github.com/spec/",StringComparison.Ordinal) &&
+            !pointer.Split('\n').Contains("oid sha256:"+UnrealMergeGuard.Hash(destination).ToLowerInvariant()))
+            throw new InvalidDataException("LFS hash mismatch");
+    }
+}
+
 async Task<object> Execute()
 {
     options.Remove("--json");
@@ -73,9 +87,9 @@ async Task<object> Execute()
     var cmd = options.FirstOrDefault() ?? "--help";
     if (cmd is "--help" or "capabilities")
         return new { commands, usage="gito-cli <command> [repo-relative asset] [--repo path] [--plugin file.uplugin] [--plan decisions.json] [--json]",
-            protocol=2, choices=new[]{"ours","theirs"}, writeCommand="apply", requiresStageFlag=true, maps=false,
+            protocol=2, decisionReview=true, maxReasonLength=500, choices=new[]{"ours","theirs"}, writeCommand="apply", requiresStageFlag=true, maps=false, levelAnalysis="level-analyze <external-actor-path> (read-only, requires GitOLevelProtocol 1)",
             apply="apply <path> --plan <file> --session <preview-id> --expect-hash <sha256> --stage",
-            validate="validate <path> --plan <file> --session <preview-id>", applyKinds=new[]{"Blueprint"},
+            validate="validate <path> --plan <file> --session <preview-id>", applyKinds=BlueprintVerification.ApplyKinds,
             watch="session inspect --session <id>", background="--detach", portable=UnrealEngine.UsePortableData,
             recovery="recover --session <interrupted-apply-id> [--restore-working --expect-hash <sha256>]" };
     var reuse = cmd is "apply" or "validate";
@@ -144,10 +158,23 @@ async Task<object> Execute()
     var raw = await Git("ls-files","--unmerged","-z");
     var conflicts = raw.Split('\0',StringSplitOptions.RemoveEmptyEntries)
         .Select(line => line.Split('\t',2)).GroupBy(pair => pair[1],StringComparer.Ordinal)
-        .Select(g => new { path=g.Key, unreal=UnrealEngine.IsAssetFile(g.Key),
-            stages=g.Select(pair=>pair[0]).OrderBy(stage=>stage[^1]).ToArray() }).ToArray();
+        .Select(g =>
+        {
+            var stages = g.Select(pair=>pair[0]).OrderBy(stage=>stage[^1]).ToArray();
+            var conflictType = new string(stages.Select(s=>s[^1]).ToArray()) switch
+            {
+                "123" => "three-way",
+                "23" => "add/add",
+                "12" => "modify/delete",
+                "13" => "delete/modify",
+                _ => "incomplete"
+            };
+            return new { path=g.Key, unreal=UnrealEngine.IsAssetFile(g.Key), stages, conflictType, levelPath=LevelAnalysis.LevelPath(g.Key) };
+        }).ToArray();
     if (cmd=="status") return new { repo, count=conflicts.Length, unreal=conflicts.Count(c=>c.unreal) };
-    if (cmd=="conflicts") return new { repo, conflicts };
+    if (cmd=="conflicts") return new { repo, conflicts,
+        levels=conflicts.Where(c=>c.levelPath!=null).GroupBy(c=>c.levelPath,StringComparer.Ordinal)
+            .Select(group=>new { levelPath=group.Key, actors=group.Select(c=>c.path) }) };
     var target = options.ElementAtOrDefault(1)?.Replace('\\','/') ??
         (cmd=="doctor" ? conflicts.FirstOrDefault(c=>c.unreal)?.path ?? "Content/probe.uasset" : null);
     if (target == null) throw new ArgumentException("Specify the exact repository-relative asset path.");
@@ -192,6 +219,36 @@ async Task<object> Execute()
         return new { repo, project, editor, plugin, version, build, ready, issue, lfs, pointers, missing };
     }
     var item = conflicts.SingleOrDefault(c=>c.path==target);
+    if (cmd=="level-analyze")
+    {
+        if (item?.levelPath == null) throw new InvalidDataException("Select an external actor from conflicts.levels.");
+        if (!ready) throw new InvalidDataException(issue);
+        var level = UnrealEngine.GetPackageName(project,Path.Combine(repo,item.levelPath));
+        if (level == null) throw new InvalidDataException("Level is outside project content.");
+        LevelAnalysis.RequireProtocol(plugin);
+        journal = new UnrealSession(config,repo,item.levelPath,cmd);
+        session = journal.Folder;
+        var actors = conflicts.Where(c=>c.levelPath==item.levelPath).ToDictionary(c=>c.path,c=>c.stages);
+        var identity = (UnrealMergeGuard.Hash(plugin), UnrealMergeGuard.Hash(dll));
+        journal.Write("analysis",$"Reading {actors.Count} external actors in {level}");
+        var manifest = await LevelAnalysis.Prepare(session,repo,project,level,actors,ExtractRevision);
+        var log = Path.Combine(session,"level.log");
+        var reportPath = Path.Combine(session,"level.json");
+        var code = await Run(Path.Combine(engineBin,"UnrealEditor-Cmd.exe"),
+            [project,"-run=GitBlueprintMergeTestCase","-LevelMergeCheck","-Manifest="+manifest,
+             "-Report="+reportPath,"-PLUGIN="+plugin,"-EnablePlugins=GitBlueprintMerge",
+             "-unattended","-nullrhi","-nopause","-nosplash","-NoP4","-NoSound","-NoCrashDialog",
+             "-abslog="+log],Stream.Null);
+        if (code!=0) throw new InvalidDataException($"Level analysis failed ({code}). Check {log}");
+        UnrealMergeGuard.CheckEditorLog(log,plugin);
+        var levelReport = LevelAnalysis.Read(reportPath,level,actors);
+        if (raw!=await Git("ls-files","--unmerged","-z") ||
+            identity!=(UnrealMergeGuard.Hash(plugin),UnrealMergeGuard.Hash(dll)))
+            throw new InvalidDataException("Conflict stages or plugin changed during level analysis.");
+        LevelAnalysis.Review(levelReport).Write(session);
+        journal.Write("analyzed",$"{actors.Count} actors compared. No scene changes applied.");
+        return new { readOnly=true, levelReport, inputs=actors };
+    }
     if (item == null || !UnrealEngine.SupportsMergePath(target) ||
         item.stages.Length!=3 || item.stages.Any(s=>!s.StartsWith("100",StringComparison.Ordinal)))
         throw new InvalidDataException("Expected a regular three-way .uasset conflict. Maps and external actors are unsupported.");
@@ -213,16 +270,7 @@ async Task<object> Execute()
     {
         var fields = item.stages[i].Split(' ');
         if (fields[2]!=(i+1).ToString()) throw new InvalidDataException("Missing stage");
-        await using (var file=File.Create(files[i]))
-            await Run("git",["cat-file","--filters","--path="+target,fields[1]],file);
-        UnrealMergeGuard.Validate(files[i]);
-        if (long.Parse(await Git("cat-file","-s",fields[1])) < 1024)
-        {
-            var pointer = await Git("cat-file","blob",fields[1]);
-            if (pointer.StartsWith("version https://git-lfs.github.com/spec/",StringComparison.Ordinal) &&
-                !pointer.Split('\n').Contains("oid sha256:"+UnrealMergeGuard.Hash(files[i]).ToLowerInvariant()))
-                throw new InvalidDataException("LFS hash mismatch");
-        }
+        await ExtractRevision(target,fields[1],files[i]);
     }
     var hashes = files.Select(UnrealMergeGuard.Hash).ToArray();
     if (stage && !hashes.Contains(working))
@@ -258,17 +306,23 @@ async Task<object> Execute()
     var plan = new UnrealDecisionPlan(new(target,string.Join("\n",item.stages),working,hashes[0],hashes[1],hashes[2],
         pluginHash+":"+descriptor,version,build,report.Protocol), report);
     await CheckInputs();
+    var context = GitDecisionContext.Read(repo,target,snapshot);
+    await CheckInputs();
+    var decisionReview = plan.Review(report,context);
+    decisionReview.Write(session);
     journal.Automatic = report.Changes.Count(c=>!c.IsConflict);
     journal.Pending = plan.Decisions.Count;
     journal.Write("analyzed",$"{report.Kind} · {report.Unsupported.Count} unsupported changes");
     if (cmd=="analyze")
         return new { plan.Id, report.Kind, plan.Inputs, plan.Decisions, report.Unsupported, report.Changes,
-            automatic=journal.Automatic, pending=journal.Pending,
+            review=decisionReview, automatic=journal.Automatic, pending=journal.Pending,
             template=new {plan.Id, decisions=plan.Decisions.Select(d=>new { d.Id,d.Choice })} };
     if (report.Unsupported.Count!=0) throw new InvalidDataException("Unsupported changes require manual review.");
-    if (stage && report.Kind!="Blueprint") throw new InvalidDataException("CLI staging is limited to Blueprint in this preview.");
+    if (stage && !BlueprintVerification.ApplyKinds.Contains(report.Kind)) throw new InvalidDataException("CLI staging is limited to "+string.Join(", ",BlueprintVerification.ApplyKinds)+" in this preview.");
     var planText = File.ReadAllText(planPath);
-    var choices = plan.Resolve(planText);
+    var choices = plan.Resolve(planText,out var reasons);
+    decisionReview = plan.Review(report,context,choices,reasons);
+    decisionReview.Write(session);
     File.WriteAllText(Path.Combine(session,"plan.json"),planText);
     journal.Decided = choices.Count;
     journal.Pending = 0;
@@ -289,7 +343,9 @@ async Task<object> Execute()
         var last = UnrealSession.Read(source).Last();
         if (last.Operation!="preview" || last.Target!=target || !last.Final || last.Phase!="verified")
             throw new InvalidDataException("A successful preview for this conflict is required.");
-        var priorChoices = plan.Resolve(File.ReadAllText(Path.Combine(source,"plan.json")));
+        var priorChoices = plan.Resolve(File.ReadAllText(Path.Combine(source,"plan.json")),out var priorReasons);
+        if (reasons.Count!=priorReasons.Count || reasons.Any(c=>priorReasons.GetValueOrDefault(c.Key)!=c.Value))
+            throw new InvalidDataException("Reasons changed since preview.");
         if (choices.Any(c=>priorChoices[c.Key]!=c.Value))
             throw new InvalidDataException("Choices changed since preview.");
         File.Copy(Path.Combine(source,Path.GetFileName(target)),candidate);
@@ -316,15 +372,15 @@ async Task<object> Execute()
     var hash = UnrealMergeGuard.Hash(candidate);
     if (await Unreal("validate","-Validate="+candidate,"-ExpectedAsset="+name)!=0 || hash!=UnrealMergeGuard.Hash(candidate))
         throw new InvalidDataException("Candidate failed validation");
-    int checkedValues = 0;
-    if (result.Kind=="Blueprint")
-    {
-        if (await Unreal("facts","-Dump="+candidate)!=0 || hash!=UnrealMergeGuard.Hash(candidate))
-            throw new InvalidDataException("Could not reopen the verified Blueprint.");
-        checkedValues = BlueprintVerification.CheckFacts(Path.Combine(session,"facts.log"),result);
-    }
+    if (result.Kind is not ("Blueprint" or "Material Instance" or "Data Asset" or "Data Table"))
+        throw new InvalidDataException("No independent value check for this package kind.");
+    if (await Unreal("facts","-Dump="+candidate)!=0 || hash!=UnrealMergeGuard.Hash(candidate))
+        throw new InvalidDataException("Could not reopen the candidate package.");
+    var checkedValues = BlueprintVerification.CheckFacts(Path.Combine(session,"facts.log"),result);
     await CheckInputs();
     File.WriteAllText(Path.Combine(session,"verified.sha256"),hash);
+    decisionReview = decisionReview with { Status="verified", Hash=hash };
+    decisionReview.Write(session);
     if (stage)
     {
         var guard = new UnrealMergeGuard(path,config) { WriteId=Guid.NewGuid() };
@@ -338,7 +394,7 @@ async Task<object> Execute()
         await transaction.ApplyAsync(guard,candidate,hash,snapshot);
         staged = true;
     }
-    return new { plan.Id, candidate, hash, validated=true, checkedValues, staged, backup=journal.Backup };
+    return new { plan.Id, candidate, hash, review=decisionReview, validated=true, checkedValues, staged, backup=journal.Backup };
 }
 
 int Finish(bool success,object data,string error)

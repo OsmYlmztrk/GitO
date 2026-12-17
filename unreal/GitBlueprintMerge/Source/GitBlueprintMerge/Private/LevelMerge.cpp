@@ -191,7 +191,7 @@ namespace GitBlueprintMerge
 		return FString();
 	}
 
-	bool FLevelMergeSession::Load(const FString& ManifestFile)
+	bool FLevelMergeSession::Load(const FString& ManifestFile, bool bAnalyzeOnly)
 	{
 		FString Text;
 		TSharedPtr<FJsonObject> Root;
@@ -202,8 +202,26 @@ namespace GitBlueprintMerge
 		}
 
 		Level = Root->GetStringField(TEXT("level"));
-		OursLabel = Root->GetStringField(TEXT("oursLabel"));
-		TheirsLabel = Root->GetStringField(TEXT("theirsLabel"));
+		Root->TryGetStringField(TEXT("oursLabel"), OursLabel);
+		Root->TryGetStringField(TEXT("theirsLabel"), TheirsLabel);
+
+		// Read only transient package copies. No working level or live actors are required.
+		if (bAnalyzeOnly)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Entries = nullptr;
+			if (!FPackageName::IsValidLongPackageName(Level) || !Root->TryGetArrayField(TEXT("actors"), Entries) || Entries->IsEmpty())
+				return false;
+			TSet<FGuid> Seen;
+			for (const TSharedPtr<FJsonValue>& Value : *Entries)
+			{
+				FLevelActor& Actor = Actors.AddDefaulted_GetRef();
+				if (!Value.IsValid() || Value->Type != EJson::Object || !LoadActor(Actor, Value->AsObject())
+					|| !Actor.ActorGuid.IsValid() || Seen.Contains(Actor.ActorGuid))
+					return false;
+				Seen.Add(Actor.ActorGuid);
+			}
+			return true;
+		}
 
 		// The editor shows the real level; ours is in the working copy.
 		UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
@@ -251,7 +269,7 @@ namespace GitBlueprintMerge
 			if (File.IsEmpty())
 				continue;
 
-			if (!LoadRevision(File, SideNames[Side], Facts[Side], Categories))
+			if (!LoadRevision(File, SideNames[Side], Actor, Facts[Side], Categories))
 			{
 				UE_LOG(LogGitLevelMerge, Error, TEXT("Could not load the %s version of %s."), SideNames[Side], *Actor.Label);
 				return false;
@@ -307,7 +325,7 @@ namespace GitBlueprintMerge
 	 * Loads one revision of an actor package next to the others. Its outer (the level's PersistentLevel) lives in
 	 * the level package, so an instancing context maps that package to a transient world of the same name.
 	 */
-	UPackage* FLevelMergeSession::LoadRevision(const FString& File, const TCHAR* Label, TMap<FString, FString>& OutFacts, TMap<FString, FString>& OutCategories)
+	UPackage* FLevelMergeSession::LoadRevision(const FString& File, const TCHAR* Label, FLevelActor& Entry, TMap<FString, FString>& OutFacts, TMap<FString, FString>& OutCategories)
 	{
 		const FString LevelName = FPackageName::GetShortName(Level);
 		const FString Guid = FGuid::NewGuid().ToString();
@@ -330,6 +348,17 @@ namespace GitBlueprintMerge
 			return nullptr;
 
 		TempPackages.Add(Package);
+		const FGuid LoadedGuid = Actor->GetActorGuid();
+		if (!LoadedGuid.IsValid() || (Entry.ActorGuid.IsValid() && Entry.ActorGuid != LoadedGuid))
+		{
+			UE_LOG(LogGitLevelMerge, Error, TEXT("Missing or mismatched actor GUID on %s."), Label);
+			return nullptr;
+		}
+		Entry.ActorGuid = LoadedGuid;
+		if (Entry.Label.IsEmpty())
+			Entry.Label = Actor->GetActorLabel();
+		if (Entry.ClassName.IsEmpty())
+			Entry.ClassName = Actor->GetClass()->GetName();
 		OutFacts = TakeFacts(Actor, TempLevel, Level, Package->GetName(), OutCategories);
 		return Package;
 	}
@@ -657,10 +686,12 @@ namespace GitBlueprintMerge
 		}
 	}
 
-	void FLevelMergeSession::WriteReport(const FString& File) const
+	bool FLevelMergeSession::WriteReport(const FString& File) const
 	{
 		TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
 		Root->SetBoolField(TEXT("written"), bWritten);
+		Root->SetNumberField(TEXT("levelProtocol"), 1);
+		Root->SetStringField(TEXT("level"), Level);
 
 		TArray<TSharedPtr<FJsonValue>> Items;
 		for (const FLevelActor& Actor : Actors)
@@ -668,7 +699,41 @@ namespace GitBlueprintMerge
 			TSharedRef<FJsonObject> Item = MakeShared<FJsonObject>();
 			Item->SetStringField(TEXT("path"), Actor.Path);
 			Item->SetStringField(TEXT("label"), Actor.Label);
-			Item->SetStringField(TEXT("result"), Actor.Result());
+			Item->SetStringField(TEXT("result"), bWritten ? Actor.Result() : FString(TEXT("analyzed")));
+			Item->SetStringField(TEXT("actorGuid"), Actor.ActorGuid.ToString(EGuidFormats::DigitsWithHyphensLower));
+			Item->SetStringField(TEXT("package"), Actor.PackageName);
+			Item->SetStringField(TEXT("className"), Actor.ClassName);
+			Item->SetBoolField(TEXT("inBase"), Actor.bInBase);
+			Item->SetBoolField(TEXT("inOurs"), Actor.bInOurs);
+			Item->SetBoolField(TEXT("inTheirs"), Actor.bInTheirs);
+			Item->SetBoolField(TEXT("existenceConflict"), Actor.bExistenceConflict);
+
+			TArray<TSharedPtr<FJsonValue>> Changes;
+			for (const FLevelChange& Change : Actor.bExistenceConflict ? Actor.KeptSideChanges : Actor.Changes)
+			{
+				TSharedRef<FJsonObject> Row = MakeShared<FJsonObject>();
+				Row->SetStringField(TEXT("key"), Change.Key);
+				Row->SetStringField(TEXT("component"), Change.Component);
+				Row->SetStringField(TEXT("property"), FPaths::GetCleanFilename(Change.Key));
+				Row->SetStringField(TEXT("category"), Change.Category);
+				const TCHAR* Kind = Change.Kind == ELevelChangeKind::OursOnly ? TEXT("ours")
+					: Change.Kind == ELevelChangeKind::TheirsOnly ? TEXT("theirs")
+					: Change.Kind == ELevelChangeKind::Same ? TEXT("both") : TEXT("conflict");
+				Row->SetStringField(TEXT("kind"), Kind);
+				auto AddValue = [&Row](const TCHAR* Field, const TCHAR* Presence, bool bPresent, const FString& Value)
+				{
+					Row->SetBoolField(Presence, bPresent);
+					if (bPresent)
+						Row->SetStringField(Field, Value);
+					else
+						Row->SetField(Field, MakeShared<FJsonValueNull>());
+				};
+				AddValue(TEXT("base"), TEXT("inBase"), Change.bInBase, Change.Base);
+				AddValue(TEXT("ours"), TEXT("inOurs"), Change.bInOurs, Change.Ours);
+				AddValue(TEXT("theirs"), TEXT("inTheirs"), Change.bInTheirs, Change.Theirs);
+				Changes.Add(MakeShared<FJsonValueObject>(Row));
+			}
+			Item->SetArrayField(TEXT("changes"), Changes);
 			Items.Add(MakeShared<FJsonValueObject>(Item));
 		}
 		Root->SetArrayField(TEXT("actors"), Items);
@@ -679,7 +744,7 @@ namespace GitBlueprintMerge
 		Root->SetArrayField(TEXT("problems"), ProblemValues);
 
 		FString Text;
-		FJsonSerializer::Serialize(Root, TJsonWriterFactory<>::Create(&Text));
-		FFileHelper::SaveStringToFile(Text, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+		return FJsonSerializer::Serialize(Root, TJsonWriterFactory<>::Create(&Text))
+			&& FFileHelper::SaveStringToFile(Text, *File, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	}
 }

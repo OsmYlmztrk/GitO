@@ -5,6 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../cli/BlueprintVerification.cs;../../cli/LevelAnalysis.cs;../../src/Models/UnrealEngine.cs" />
+    <Compile Include="../../src/Models/GitDecisionContext.cs;../../src/Models/UnrealDecisionReview.cs" />
     <Compile Include="../../src/Models/UnrealGitTransaction.cs" Link="UnrealGitTransaction.cs" />
     <Compile Include="../../cli/UnrealDecisionPlan.cs" Link="UnrealDecisionPlan.cs" />
     <Compile Include="../../src/Models/UnrealMergeGuard.cs" Link="UnrealMergeGuard.cs" />

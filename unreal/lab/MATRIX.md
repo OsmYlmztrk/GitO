@@ -7,10 +7,16 @@ Aşağıdaki davranışlar kabul hedefleridir. [Team Preview 1 testleri](RESULTS
 | Paket | Analiz | Önizleme ve doğrulama | CLI stage |
 |---|---|---|---|
 | Standart Blueprint | Üç gruplu örnek geçti | 19 değişiklik yeniden okundu | Açık hash ve stage onayıyla sınandı |
-| Data Asset | DA_Fixture CLI analizi geçti | Otomatik UE testleri var, CLI kabulü eksik | Kapalı |
-| Widget, Animation, Data Table, Material Instance | UE testleri var, CLI kabulü eksik | CLI kabulü eksik | Kapalı |
-| Map, dış aktör veya dış nesne | Çatışma listesinde gösterilir | Kapalı | Kapalı |
-| Add/Add, Modify/Delete | Aşamalar listelenir | Üç giriş bulunmadığından kapalı | Kapalı |
+| Widget Blueprint | WBP_Fixture | 5 alan doğrulandı | Onaylı aday geçti |
+| Animation Blueprint | ABP_Fixture | 4 alan doğrulandı | Onaylı aday geçti |
+| Data Asset | DA_Fixture | 4 alan doğrulandı | Yalnız laboratuvarda geçti |
+| Material Instance | MI_Fixture | 6 alan doğrulandı | Yalnız laboratuvarda geçti |
+| Data Table | DT_Fixture | Ours = Base iken 4 alan doğrulandı. Silme/düzenleme önizlemeden önce durdu | Yalnız silmesiz laboratuvar örneği geçti |
+| Harici aktör | İki aynı etiket, farklı GUID, üç sürüm | Salt okunur karşılaştırma ve izole ışık deneyi | Kapalı |
+| Tek paketli harita, harici nesne | Çatışma listesi | Kapalı | Kapalı |
+| Add/Add, Modify/Delete | Git aşamalarına göre sınıflandırılır | Üç girişli paket önizlemesi kapalı | Kapalı |
+
+17 Aralık 2026 · [Blueprint testleri](blueprints08.md) ve [diğer paket testleri](assets08.md) ayrı klonlarda yapıldı. Protokol 2 Widget ve Animation türlerini aynı `Blueprint` adıyla bildiriyor. Alt türleri örnek üreticisinden biliyoruz. Bu sonuçlar tüm alt türler için otomatik karar yetkisi vermez. Standart CLI yalnızca açıkça onaylanan Blueprint adayını stage eder. Diğer türlerin deneysel derlemesi genel dağıtıma dahil edilmedi.
 
 | Fixture | Karar grubu | Yeniden açılan pakette beklenen |
 |---|---:|---|

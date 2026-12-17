@@ -24,7 +24,7 @@ internal static class SessionCommands
         if (interrupted) events = UnrealSession.Read(folder);
         var last = events[^1];
         var result = Path.Combine(folder,"outcome.json");
-        return new { id, folder, events, interrupted=interrupted && !last.Final,
+        return new { id, folder, events, review=UnrealDecisionReview.Read(folder), interrupted=interrupted && !last.Final,
             completed=last.Final, outcome=File.Exists(result) ? result : null };
     }
 

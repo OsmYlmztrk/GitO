@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <DefineConstants Condition="'$(GitORelease)' == 'true'">$(DefineConstants);GITO_RELEASE</DefineConstants>
+    <DefineConstants Condition="'$(AssetStageLab)' == 'true' and '$(TeamPreview)' == 'true' and '$(GitORelease)' != 'true'">$(DefineConstants);GITO_ASSET_STAGE_LAB</DefineConstants>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -8,6 +9,7 @@
     <DefineConstants Condition="'$(TeamPreview)' == 'true'">$(DefineConstants);GITO_TEAM_PREVIEW</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../src/Models/GitDecisionContext.cs;../src/Models/UnrealDecisionReview.cs" />
     <Compile Include="../src/Models/UnrealSession.cs" />
     <Compile Include="../src/Models/UnrealGitTransaction.cs;../src/Models/UnrealBackup.cs" />
     <Compile Include="../src/Models/UnrealEngine.cs;../src/Models/UnrealMergeGuard.cs;../src/Models/BlueprintMergeReport.cs" />

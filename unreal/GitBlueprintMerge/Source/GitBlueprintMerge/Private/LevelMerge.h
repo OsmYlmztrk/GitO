@@ -55,6 +55,7 @@ namespace GitBlueprintMerge
 	{
 		FString Path;          // repo-relative file, as GitO knows it
 		FString PackageName;   // /Game/__ExternalActors__/<Level>/X/YY/<hash>
+		FGuid ActorGuid;
 		FString Label;
 		FString ClassName;
 		bool bInBase = false;
@@ -96,7 +97,7 @@ namespace GitBlueprintMerge
 		static FString ReadManifestLevel(const FString& ManifestFile);
 
 		/** Reads the manifest GitO wrote, opens the level and compares every actor. */
-		bool Load(const FString& ManifestFile);
+		bool Load(const FString& ManifestFile, bool bAnalyzeOnly = false);
 
 		const FString& GetLevel() const { return Level; }
 		const FString& GetOursLabel() const { return OursLabel; }
@@ -141,12 +142,12 @@ namespace GitBlueprintMerge
 		/** Leaves the live actors unsaved (cancel): clears their dirty flags so quitting doesn't ask. */
 		void Discard();
 
-		void WriteReport(const FString& File) const;
+		bool WriteReport(const FString& File) const;
 		bool WasWritten() const { return bWritten; }
 
 	private:
 		bool LoadActor(FLevelActor& Actor, const TSharedPtr<class FJsonObject>& Json);
-		UPackage* LoadRevision(const FString& File, const TCHAR* Label, TMap<FString, FString>& OutFacts, TMap<FString, FString>& OutCategories);
+		UPackage* LoadRevision(const FString& File, const TCHAR* Label, FLevelActor& Entry, TMap<FString, FString>& OutFacts, TMap<FString, FString>& OutCategories);
 		void LoadLiveActors();
 		void Apply(FLevelActor& Actor, FLevelChange& Change, const FString& Value);
 		bool FindLiveProperty(const FLevelActor& Actor, const FLevelChange& Change, UObject*& OutTarget, FProperty*& OutProperty) const;

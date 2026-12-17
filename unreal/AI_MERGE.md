@@ -1,6 +1,6 @@
 # GitO ile AI destekli Unreal çatışma çözümü
 
-16 Aralık 2026 · Tasarım ve kabul planı · [Ana yol haritası](ROADMAP.md) · [Kanban](KANBAN.html) · [Test matrisi](lab/MATRIX.md)
+17 Aralık 2026 · Tasarım ve kabul planı · [Ana yol haritası](ROADMAP.md) · [Kanban](KANBAN.html) · [Test matrisi](lab/MATRIX.md)
 
 **İlk teslim hedefi:** Harici bir AI ajanı GitO Desktop kapalıyken gerçek bir Blueprint çatışmasını analiz eder, kararlarını uygular, sonucu Unreal'da doğrular ve yalnızca ilgili dosyayı stage eder. Kullanıcı işlem ortasında GitO'yu açtığında önceki kararları ve canlı ilerlemeyi görür. Pencereyi kapatmak işlemi kesmez.
 
@@ -73,15 +73,17 @@ gito-cli session inspect --session JOB_ID --json
 
 **AI-06 — Canlı izleme.** Panelde dosya, aşama, otomatik ve AI karar sayıları, bekleyen işler, hata ve yedek konumu görünür. Analiz sırasında GUI'yi aç, kapat ve yeniden aç. Olaylar kaybolmadan veya çoğalmadan aynı sonuca ulaşılmalı.
 
-**AI-07 — Karar inceleme.** İlgili commit, dal ve birlikte değişen dosyaları getir. Base/Ours/Theirs/Result ile kısa karar gerekçesini göster. Belirsiz silme ve düzenleme kararlarını kullanıcıya bırak. Sonraki adımda güvenli duraklatma, iptal ve kullanıcı müdahalesi ekle. Eski ekranın yeni kararı ezmesini oturum sürümüyle önle.
+**AI-07 — Karar inceleme.** Salt okunur aşama tamamlandı. CLI ve More → AI Merge ortak kayıttan Base/Ours/Theirs/Result değerlerini, gerekçeyi ve Git geçmişini gösterir. Silme/düzenleme çakışması varsa CLI kullanıcı incelemesi ister. [Kullanım ve sınırlar](CLI_AGENT.md)
+
+**Sonraki etkileşimli aşama.** Güvenli duraklatma, iptal ve kullanıcı müdahalesi ekle. Eski ekranın yeni kararı ezmesini oturum sürümüyle önle.
 
 ### Faz 5 · Sahne ve asset kapsamı
 
-**AI-08 — Destek matrisi.** Widget Blueprint, Animation Blueprint, Data Asset, Data Table ve Material Instance için okuma, uygulama ve doğrulamayı ayrı kaydet. Add/Add ve Modify/Delete gibi eksik sürümlü durumları sınıflandır. Test edilmemiş işlemleri otomatik uygulamaya açma.
+**AI-08 — Destek matrisi.** [Beş ek paket türünün testleri](lab/MATRIX.md) tamamlandı. Widget Blueprint, Animation Blueprint, Data Asset, Data Table ve Material Instance için okuma, uygulama ve doğrulamayı ayrı kaydet. Add/Add ve Modify/Delete gibi eksik sürümlü durumları sınıflandır. Test edilmemiş işlemleri otomatik uygulamaya açma.
 
-**AI-09 — One File Per Actor (OFPA) analizi.** Harici actor dosyalarını level'a göre grupla. [LevelMerge](GitBlueprintMerge/Source/GitBlueprintMerge/Private/LevelMerge.cpp) sonuç raporunu actor GUID, bileşen, property, üç sürümün değerleri ve varlık durumuyla genişlet. GitO istemcisini bu rapora bağla. Aynı adlı actor'ları karıştırma.
+**AI-09 — One File Per Actor (OFPA) analizi.** [Salt okunur analiz](lab/level09.md) doğrulandı. Harici actor dosyalarını level'a göre grupla. [LevelMerge](GitBlueprintMerge/Source/GitBlueprintMerge/Private/LevelMerge.cpp) sonuç raporunu actor GUID, bileşen, property, üç sürümün değerleri ve varlık durumuyla genişlet. GitO istemcisini bu rapora bağla. Aynı adlı actor'ları karıştırma.
 
-**AI-10 — İzole sahne birleştirme.** Aynı Unreal paket yollarını koruyan bir kopyada çalış. Canlı sahnedeki kaydedilmemiş düzenlemeleri koru. Hedef bulunamazsa veya değer aktarılamazsa dur. Aynı ışığın bir tarafta rengi, diğer tarafta yoğunluğu değiştiğinde yeniden açılan sahnede ikisi de korunmalı. Bileşen eksikse hiçbir ilgili paket stage edilmemeli. Silme ve düzenleme çakışmasını ilk sürümde ertele.
+**AI-10 — İzole sahne birleştirme.** [İki ışık deneyi](lab/light10.md) geçti. Genel uygulama kapalı. Aynı Unreal paket yollarını koruyan bir kopyada çalış. Canlı sahnedeki kaydedilmemiş düzenlemeleri koru. Hedef bulunamazsa veya değer aktarılamazsa dur. Aynı ışığın bir tarafta rengi, diğer tarafta yoğunluğu değiştiğinde yeniden açılan sahnede ikisi de korunmalı. Bileşen eksikse hiçbir ilgili paket stage edilmemeli. Silme ve düzenleme çakışmasını ilk sürümde ertele.
 
 **AI-11 — Tek dosyalı `.umap` fizibilitesi.** Üç world'ü izole yüklemeyi, actor kimliklerini, attachment ilişkilerini, Level Blueprint ve referans bütünlüğünü sınayarak destek sınırını belgele. Güvenilir sonuç elde edilene kadar mevcut Unreal penceresine yönlendir. OFPA teslimini bu deneye bağlama.
 

@@ -34,6 +34,15 @@ if (!$modules.BuildId -or $engine.BuildId -ne $modules.BuildId) { throw 'Unreal 
 foreach ($part in @('GitBlueprintMerge.uplugin','Binaries/Win64/UnrealEditor.modules','Binaries/Win64/UnrealEditor-GitBlueprintMerge.dll')) {
     Copy-Item -LiteralPath "$pkg/$part" -Destination "$stage/$part"
 }
+# BuildPlugin rewrites the descriptor and drops custom fields. Restore only the
+# capability declared by the source snapshot compiled for this staging folder.
+$protocol = (Get-Content -LiteralPath "$src/GitBlueprintMerge.uplugin" -Raw | ConvertFrom-Json).GitOLevelProtocol
+if ($protocol -eq 1) {
+    $descriptor = Join-Path $stage 'GitBlueprintMerge.uplugin'
+    $metadata = Get-Content -LiteralPath $descriptor -Raw | ConvertFrom-Json
+    $metadata | Add-Member -NotePropertyName GitOLevelProtocol -NotePropertyValue $protocol -Force
+    [IO.File]::WriteAllText($descriptor, ($metadata | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
+}
 Copy-Item -LiteralPath "$PSScriptRoot/../LICENSE" -Destination $stage
 Get-ChildItem -LiteralPath $stage -Recurse -File | Get-FileHash -Algorithm SHA256 |
     Export-Csv -Path "$work/hashes.csv" -NoTypeInformation

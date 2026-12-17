@@ -61,8 +61,23 @@ def exercise(cli, run, output):
     passed("eight conflicts and matching engine")
     analysis = call("analyze",target)["data"]
     plan = analysis["template"]
+    review = analysis["review"]
+    context = review["context"]
+    require(review["status"] == "analyzed" and context["status"] == "available", str(review))
+    require(context["ours"]["commit"] == git("rev-parse", "HEAD").decode().strip() and
+            context["theirs"]["commit"] == git("rev-parse", "MERGE_HEAD").decode().strip() and
+            context["base"]["commit"] == git("merge-base", "HEAD", "MERGE_HEAD").decode().strip(),
+            "Git history does not match this merge")
+    pending = [change for change in review["changes"] if change.get("id")]
+    require({change["id"] for change in pending} == {row["id"] for row in plan["decisions"]} and
+            all(change["choice"] is None and not change["requiresHuman"] and
+                {"original", "ours", "theirs", "result"} <= change.keys() for change in pending), str(pending))
+    passed("review identifies the merge and all pending Blueprint decisions")
+    reason = "Use their light intensity for the fixture"
     for row, item in zip(plan["decisions"],analysis["decisions"],strict=True):
         row["choice"]="theirs" if any(k.endswith("/Intensity") for k in item["keys"]) else "ours"
+    light = next(row for row in plan["decisions"] if row["choice"] == "theirs")
+    light["reason"] = reason
     plan_path = repo / ".git/plan.json"
     plan_path.write_text(json.dumps(plan))
     args = [target,"--plan",plan_path]
@@ -82,8 +97,19 @@ def exercise(cli, run, output):
     preview = read(Path(session["outcome"]))
     require(preview["success"] and preview["data"]["checkedValues"]==19,str(preview))
     sha = preview["data"]["hash"]
+    verified = session["review"]
+    require(verified["status"] == "verified" and verified["hash"] == sha, str(verified))
+    require(any(change.get("id") == light["id"] and change["choice"] == "theirs" and
+                change["reason"] == reason for change in verified["changes"]), "Decision reason lost")
     proof.update(sha=sha, previewId=detached["id"])
     passed("detached preview, contiguous events, 19 reopened values")
+    light["reason"] = "Changed after approval"
+    plan_path.write_text(json.dumps(plan))
+    call("validate", *args, "--session", detached["id"], error="changed since preview")
+    light["reason"] = reason
+    plan_path.write_text(json.dumps(plan))
+    require(work.read_bytes() == original and git("ls-files", "--stage", "-z") == before, "Changed reason applied")
+    passed("verified session retains its hash and reason, changed reason rejected")
     args += ["--session",detached["id"],"--stage","--expect-hash"]
     call("apply",*args,"0"*64,error="hash differs")
     require(work.read_bytes()==original and git("ls-files","--stage","-z")==before,"Wrong hash applied")

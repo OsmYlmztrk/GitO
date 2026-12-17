@@ -7,7 +7,7 @@
 </style>
 <header><nav><div class="mark"><i></i><i></i><i></i></div><b>GitO</b><span>/</span> Unreal Merge <a class="push" href="ROADMAP.md">Yol haritası ↗</a><a href="AI_MERGE.md">AI Merge planı ↗</a><a href="lab/RESULTS.md">Canlı test raporu ↗</a><a href="lab/MATRIX.md">Kabul listesi ↗</a></nav></header>
 <main>
-<section class="hero row"><div><h1>Unreal Merge panosu</h1><p class="muted">16 Aralık 2026 itibarıyla · UE 5.8 · Kaynak 0.2.0 · Dağıtılan paket 0.1.0</p></div><div class="metrics push"><div class="row"><b id="score"></b><small class="push">Tüm kartlar</small></div><div class="bar"><div id="fill"></div></div></div><button class="primary" id="add">＋ Kart ekle</button></section>
+<section class="hero row"><div><h1>Unreal Merge panosu</h1><p class="muted">17 Aralık 2026 · UE 5.8 · GitO 0.2.1 paket testi · Eklenti 0.2.0 · AI-09 geliştirme derlemesi</p></div><div class="metrics push"><div class="row"><b id="score"></b><small class="push">Tüm kartlar</small></div><div class="bar"><div id="fill"></div></div></div><button class="primary" id="add">＋ Kart ekle</button></section>
 <section class="alert row"><div><b id="warning"></b><p id="risks"></p></div><button id="critical" class="push">Kritik işleri göster</button></section>
 <div class="tools"><div class="group" id="quick"></div><input class="push" id="search" type="search" placeholder="Kart ara…" aria-label="Kart ara"><select id="phase" aria-label="Faz seç"></select><select id="priority" aria-label="Öncelik seç"></select><button id="clear">Sıfırla</button></div>
 <div class="row"><small id="num"></small><small class="push">Kartı düzenlemek için tıkla veya durumunu değiştirmek için sürükle.</small></div>
@@ -92,6 +92,36 @@ const aiTasks=[
 ];
 const previewRef=refs.push("TEAM_PREVIEW.md")-1;
 function projectUpdate(previous=0){
+ updateThroughNine(previous);
+ if(previous>=10)return;
+ for(const [code,from,state,desc] of [
+  ["08",1,4,"Beş paket türünde önizleme ve yeniden açma geçti. Blueprint dışındaki stage testleri izole derlemeyle sınırlı."],
+  ["09",0,4,"Salt okunur CLI ve GitO incelemesi hazır. İki aynı etiketli aktör GUID ile ayrıldı. Eksik taraf gösterildi. Uyuşmayan ve yinelenen GUID reddedildi."],
+  ["10",0,1,"İzole kopyada iki ışığın renk ve yoğunluğu yeniden doğrulandı. Eksik bileşen yazımı durdurdu. Çoklu paket geri alma ve stage kapalı."]
+ ]){
+  const task=aiTasks.find(t=>t[0]===code),card=cards.find(c=>c.slug==="ai-"+code);
+  const old=code==="08"?"Beş ek paket türü analiz edildi. Eksik aşamalar sınıflandırıldı. Data Table silme/düzenleme testi geçti. Alt tür, önizleme ve stage kabulü bekliyor.":task[5];
+  if(card && card.state===from && card.name==="AI-"+code+" · "+task[4] && card.desc===old){
+   card.state=state;
+   card.desc=desc;
+  }
+ }
+}
+function updateThroughNine(previous){
+ updateThroughEight(previous);
+ if(previous>=9)return;
+ for(const [code,state,desc] of [
+  ["07",4,"Salt okunur inceleme tamamlandı. Git geçmişi, gerekçe ve dört değer gösteriliyor. Silme/düzenleme grupları duruyor. Etkileşimli müdahale ayrı aşamada."],
+  ["08",1,"Beş ek paket türü analiz edildi. Eksik aşamalar sınıflandırıldı. Data Table silme/düzenleme testi geçti. Alt tür, önizleme ve stage kabulü bekliyor."]
+ ]){
+  const task=aiTasks.find(t=>t[0]===code),card=cards.find(c=>c.slug==="ai-"+code);
+  if(card && card.state===0 && card.name==="AI-"+code+" · "+task[4] && card.desc===task[5]){
+   card.state=state;
+   card.desc=desc;
+  }
+ }
+}
+function updateThroughEight(previous){
  updateThroughSeven(previous);
  if(previous>=8)return;
  const prev=new Map([
@@ -214,7 +244,7 @@ function read(raw){
  ids.add(c.id)}
  cards=v.cards;next=Math.max(31,...ids)+1;projectUpdate(v.revision)
 }
-const json=()=>JSON.stringify({version:1,revision:8,cards},null,2);
+const json=()=>JSON.stringify({version:1,revision:10,cards},null,2);
 projectUpdate();
 try{let cached=localStorage.getItem(key);if(cached)read(cached)}catch{$('notice').textContent="Yerel kayıt okunamadı. Başlangıç panosu gösteriliyor."}
 function save(){try{localStorage.setItem(key,json());$('save').textContent="Bu tarayıcıya kaydedildi · "+new Date().toLocaleString("tr-TR")+". Başka cihaz için JSON yedeği al.";$('notice').textContent=""}catch{$('notice').textContent="Yerel kayıt kapalı. Kapatmadan önce JSON yedeği al."}render()}

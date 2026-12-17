@@ -1,7 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="SourceGit.Views.UnrealSessions"
-        Title="AI Merge" Width="840" Height="530" MinWidth="680" MinHeight="390"
+        Title="AI Merge" Width="1010" Height="660" MinWidth="760" MinHeight="480"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Contents}">
   <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto">
     <Grid ColumnDefinitions="*,Auto">
@@ -15,9 +15,55 @@
         <SelectableTextBlock x:Name="Target" Classes="bold" FontSize="15" TextWrapping="Wrap" Text="Waiting for a CLI session…"/>
         <TextBlock Grid.Row="1" x:Name="Phase" Margin="0,8,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <TextBlock Grid.Row="2" x:Name="Counts" Margin="0,6,0,13" Opacity="0.8" TextWrapping="Wrap"/>
-        <ScrollViewer Grid.Row="3" x:Name="Feed" HorizontalScrollBarVisibility="Disabled">
-          <SelectableTextBlock x:Name="Events" TextWrapping="Wrap" LineHeight="20"/>
-        </ScrollViewer>
+        <TabControl Grid.Row="3" x:Name="Sections">
+          <TabItem>
+            <TabItem.Header>
+              <TextBlock Classes="tab_header" Text="Activity"/>
+            </TabItem.Header>
+            <ScrollViewer Margin="0,10,0,0" x:Name="Feed" HorizontalScrollBarVisibility="Disabled">
+              <SelectableTextBlock x:Name="Events" TextWrapping="Wrap" LineHeight="20"/>
+            </ScrollViewer>
+          </TabItem>
+          <TabItem>
+            <TabItem.Header>
+              <TextBlock Classes="tab_header" Text="Decisions"/>
+            </TabItem.Header>
+            <Grid Margin="0,10,0,0" RowDefinitions="Auto,Auto,*">
+              <TextBlock x:Name="ReviewStatus" TextWrapping="Wrap" Text="Select a session to review its decisions."/>
+              <ComboBox Grid.Row="1" x:Name="ChangesList" HorizontalAlignment="Stretch" Margin="0,10"
+                        IsVisible="False" SelectionChanged="OnChangeSelected"/>
+              <ScrollViewer Grid.Row="2" x:Name="ChangeDetails" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
+                <StackPanel Spacing="6" Margin="0,0,12,0">
+                  <SelectableTextBlock x:Name="ChangeTitle" Classes="bold" TextWrapping="Wrap"/>
+                  <SelectableTextBlock x:Name="ChangeKey" TextWrapping="Wrap" Opacity="0.75"/>
+                  <SelectableTextBlock x:Name="Decision" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                  <SelectableTextBlock x:Name="Reason" TextWrapping="Wrap"/>
+                  <Border BorderBrush="{DynamicResource Brush.Border2}" BorderThickness="0,1" Margin="0,8" Padding="0,12">
+                    <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10">
+                      <TextBlock Text="Base" Opacity="0.75"/>
+                      <SelectableTextBlock Grid.Column="1" x:Name="BaseValue" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Row="1" Text="Ours" Opacity="0.75"/>
+                      <SelectableTextBlock Grid.Row="1" Grid.Column="1" x:Name="OursValue" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Row="2" Text="Theirs" Opacity="0.75"/>
+                      <SelectableTextBlock Grid.Row="2" Grid.Column="1" x:Name="TheirsValue" TextWrapping="Wrap"/>
+                      <TextBlock Grid.Row="3" Text="Result" FontWeight="SemiBold"/>
+                      <SelectableTextBlock Grid.Row="3" Grid.Column="1" x:Name="ResultValue" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                    </Grid>
+                  </Border>
+                  <SelectableTextBlock x:Name="PlanDetails" TextWrapping="Wrap" Opacity="0.75"/>
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </TabItem>
+          <TabItem>
+            <TabItem.Header>
+              <TextBlock Classes="tab_header" Text="Git context"/>
+            </TabItem.Header>
+            <ScrollViewer x:Name="GitScroll" Margin="0,10,0,0" HorizontalScrollBarVisibility="Disabled">
+              <SelectableTextBlock x:Name="GitDetails" TextWrapping="Wrap" LineHeight="20" Text="Select a session to view its Git context."/>
+            </ScrollViewer>
+          </TabItem>
+        </TabControl>
       </Grid>
     </Grid>
     <Grid Grid.Row="3" Margin="0,14,0,0" ColumnDefinitions="*,Auto,Auto">

@@ -206,7 +206,7 @@ namespace
 		using namespace GitBlueprintMerge;
 
 		FLevelMergeSession Session;
-		if (!Session.Load(ManifestFile))
+		if (!Session.Load(ManifestFile, Choose.IsEmpty() && !ReportFile.IsEmpty()))
 			return 2;
 
 		TArray<FLevelActor>& Actors = Session.GetActors();
@@ -228,7 +228,7 @@ namespace
 			UE_LOG(LogGitBlueprintMergeTestCase, Warning, TEXT("LEVEL problem: %s"), *Problem);
 
 		if (Choose.IsEmpty())
-			return 0;
+			return ReportFile.IsEmpty() || Session.WriteReport(ReportFile) ? 0 : 2;
 
 		// "ours" first takes theirs, so every value is written back; "level" keeps every value as the level has it,
 		// keep / delete decisions then take ours.

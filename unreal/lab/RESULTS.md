@@ -1,5 +1,19 @@
 # GitO Merge Lab • UE 5.8 canlı test kaydı
 
+## 17 Aralık 2026 · AI-08, AI-09 ve AI-10
+
+- [Widget ve Animation Blueprint](blueprints08.md) ile [Data Asset, Material Instance ve Data Table](assets08.md) önizlemeleri ayrı Unreal süreçlerinde kontrol edildi. Silme/düzenleme engeli korundu. Son masaüstü paketiyle Blueprint dışındaki üç türün 17 kontrolü yeniden geçti. Stage deneyi yalnızca özel test derlemesinde bu türleri etkinleştirdi.
+- [OFPA analizi](level09.md) iki aynı etiketli ışığı ayırdı. Yinelenen ve uyuşmayan GUID reddedildi. CLI harita gruplaması ve salt okunur ekran sınandı.
+- [İzole sahne deneyi](light10.md) sadece iki aktör paketini değiştirerek renk ve yoğunluğu korudu. Eksik bileşen ve eşzamanlı kaydedilmemiş düzenleme kontrolleri iki farklı GUID kümesiyle geçti. İkinci deneyde kaynak deponun index kayıtları korundu.
+- Windows x64 AOT derlendi. 50 merge, 14 Git geçmişi ve 57 kimlik doğrulama kontrolü geçti. Kanban revizyon 10 geçişi özel açıklama, not ve elle taşınan kart durumunu korudu.
+
+## 17 Aralık 2026 · AI-07 ve AI-08
+
+- [GitO 0.2.1 paket denetimi](UE58-021.md) kapsamında beş Blueprint senaryosu, 14 Unreal çıkışı ve altı gerçek Git LFS kontrolü geçti.
+- Geliştirme derlemesinde [CLI testi](cli_release.py) iki izole klonda geçti. Karma adayın 19 değeri yeniden açıldı. Değişen gerekçe ve hatalı özet reddedildi. Kesintiden geri dönüş ve yalnızca onaylanan paketin stage edilmesi doğrulandı. Diğer yedi çatışma ile ilgisiz index kaydı korundu.
+- 44 merge, 14 Git geçmişi ve 57 kimlik doğrulama kontrolü geçti. Windows x64 AOT derlendi. Avalonia Headless ile gerçek oturum kayıtlarında gerekçe, sonuç, geçmiş ve oturum değişiminde özetin temizlenmesi doğrulandı.
+- [Beş ek örnek](MATRIX.md) CLI ile analiz edildi. DT_Fixture için doldurulmuş plan manuel incelemede durdu. Çalışma dosyası ve index değişmedi. [Beş aşama düzeni](cli_stages.py) geçici bir index üzerinde doğrulandı.
+
 ## 16 Aralık 2026 · GitO 1.0.1 Team Preview 1
 
 [Taşınabilir ZIP](../../artifacts/GitO-1.0.1-preview.1-win-x64.zip) · [Ekip kılavuzu](../TEAM_PREVIEW.md) · [CLI kullanımı](../CLI_AGENT.md)
