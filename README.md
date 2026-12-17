@@ -1,59 +1,75 @@
 # GitO
 
-A Windows Git GUI for Unreal and Unity game projects that use Git LFS.
+A Windows Git client for Unreal Engine teams. Review changes across branches, manage Git LFS locks and resolve supported Blueprint conflicts with the bundled Unreal Engine 5.8 plugin.
 
-Source and releases: https://github.com/OsmYlmztrk/GitO
+**[Download GitO for Windows x64](https://github.com/OsmYlmztrk/GitO/releases/latest/download/GitO-win-Setup.exe)** · [All releases](https://github.com/OsmYlmztrk/GitO/releases) · [Unreal setup guide](docs/unreal-guide.md) · [CLI guide (Türkçe)](unreal/CLI_AGENT.md)
 
-GitO is based on [SourceGit](https://github.com/sourcegit-scm/sourcegit), an open-source Git GUI client (MIT License). Thanks to the SourceGit authors and contributors: GitO keeps their code base and adds game-project features on top. GitO is not affiliated with or endorsed by the SourceGit project.
+## What's new in [v0.2.1](https://github.com/OsmYlmztrk/GitO/releases/tag/v0.2.1)
 
-## Windows x64 updates
+### Switch GitHub accounts per repository
 
-Use [GitO-win-Setup.exe](https://github.com/OsmYlmztrk/GitO/releases/latest/download/GitO-win-Setup.exe) for automatic updates. On 0.1.0, approve this upgrade once. From 0.2.0, the daily startup check downloads new releases in the background and Velopack installs them at the next launch. Turning off startup checks prevents new automatic downloads. Portable copies require a manual upgrade.
+Open **GitHub** in the toolbar to see your commit author, the selected HTTPS login and the accounts saved by Git Credential Manager. Test read access before choosing an account for the repository. Your commit author and global Git settings stay unchanged.
 
-GitO 0.2.1 includes [gito-cli](unreal/CLI_AGENT.md) and experimental UE 5.8 merge tools. The native four-file merge and OFPA level workflow are disabled. Use the GitHub button to choose a saved HTTPS login per repository, sign in or test read access. Your commit author stays unchanged. On Windows GitO checks both Git and git credential namespaces for the selected login. If both contain it, the configured namespace takes priority. Custom namespaces remain isolated. No global Git settings are changed. Use a separate checkout to test project-specific dependencies before relying on merge results.
+- GitO checks both `Git` and `git` credential namespaces on Windows. If a login appears in both, your configured namespace takes priority. Custom namespaces stay isolated.
+- GitHub HTTPS Fetch, Pull and Push use saved credentials. If a login is missing, use **GitHub** to sign in through the browser or with a device code. Background LFS checks stay silent.
+- GitO reports a failed manual fetch without marking it as successful.
 
-## Features added by GitO
+## Work with Unreal assets
 
-* **Unreal asset merge:** three-way merge of conflicted `.uasset` files change by change (Blueprint incl. Widget and Anim Blueprints, Data Asset, Data Table, Material Instance), through the included Unreal Engine 5.8 editor plugin. Changes that can't be merged automatically are shown, not dropped silently.
-* **Conflict Radar:** warns when a file you are changing is also being changed by someone else on a recently active remote branch.
-* A compact commit, branch and conflict layout for daily work on large repositories.
+| Task | Where to start |
+| --- | --- |
+| Spot overlapping edits | **Conflict Radar** highlights files you are editing that also changed on recently active remote branches. |
+| Coordinate binary assets | Use the file context menu to lock or unlock assets on a Git LFS server that supports locking. |
+| Resolve a conflict | In **Local Changes**, select a conflicted `.uasset` and choose **Merge in Unreal**. Review conflicting changes against the base and both branches. |
+| Inspect a merge session | Open **More → AI Merge** to follow CLI activity, or **More → UE Backups** to review saved copies. |
 
-Everything else (history, staging, diff, stash, worktrees, LFS, themes, and more) comes from SourceGit.
+The **experimental UE 5.8 plugin** supports selected changes in Blueprints, Data Assets, Data Tables and Material Instances. GitO checks the result before staging. Unsupported changes stop the merge. Test project-specific dependencies in a separate checkout first.
 
-**Using GitO with Unreal Engine? Read the [Unreal guide](docs/unreal-guide.md)**: what to install, how to set up the repository (LFS, locks) and how to merge conflicted assets.
+Level files (`.umap`), One File Per Actor merges and Unreal's native four-file merge are disabled in this release. See the [supported asset changes](docs/unreal-guide.md#which-assets-merge-change-by-change) and [merge test results](unreal/lab/RESULTS.md).
 
-## Install
+## Use GitO from an AI agent or script
 
-Download `GitO-win-Setup.exe` from the [latest release](https://github.com/OsmYlmztrk/GitO/releases/latest) and run it. It installs for the current user (no admin rights) and keeps GitO up to date: when a new version is out, GitO shows it and installs it with one click.
+The Windows package includes `gito-cli.exe`. It works with the desktop app open or closed. From the folder containing the executable, inspect a trusted repository in PowerShell.
 
-The release also lists other files; you don't need them. The `.nupkg` files, `RELEASES` and `releases.win.json` are the update packages that installed copies download on their own, `GitO-win-Portable.zip` runs without installing (and doesn't update itself), and `Source code` is added by GitHub.
-
-The installer is not code-signed yet, so Windows SmartScreen may warn on first run: choose "More info" → "Run anyway".
-
-## Requirements
-
-* Windows 10/11 (64-bit)
-* [Git](https://git-scm.com/download/win) 2.25.1 or later
-* For Unreal asset merge: Unreal Engine 5.8 installed from the Epic Games Launcher (your own Epic license). The merge plugin comes with GitO; nothing else to install.
-
-## Build
-
+```powershell
+.\gito-cli.exe capabilities --json
+.\gito-cli.exe conflicts --repo "D:\Projects\MyGame" --json
 ```
+
+For Blueprints, an agent can analyze a conflict, preview decisions and validate the candidate. Staging requires a preview session, the approved SHA-256 hash and an explicit `--stage` flag. The CLI leaves commits and pushes to you.
+
+[CLI examples and recovery (Türkçe)](unreal/CLI_AGENT.md) · [AI Merge roadmap (Türkçe)](unreal/AI_MERGE.md)
+
+## Install and update
+
+1. Install [Git for Windows](https://git-scm.com/download/win) 2.25.1 or newer on Windows 10 or 11 x64. For LFS projects, run `git lfs install`. GitHub account management uses Git Credential Manager.
+2. Run [GitO-win-Setup.exe](https://github.com/OsmYlmztrk/GitO/releases/latest/download/GitO-win-Setup.exe). It installs for the current user without administrator privileges. The installer is unsigned, so Windows may show a warning.
+3. For asset merging, install Unreal Engine 5.8 through the Epic Games Launcher. GitO loads the bundled plugin during a merge. You can leave your project's Plugins folder unchanged.
+
+| Installation | Update behavior |
+| --- | --- |
+| Setup, v0.2.0 or newer | With startup checks enabled, GitO checks once a day at launch, downloads updates in the background and applies them on the next launch. |
+| Setup, v0.0.1 or v0.1.0 | Approve the upgrade once to enable the newer update flow. |
+| [Portable ZIP](https://github.com/OsmYlmztrk/GitO/releases/latest/download/GitO-win-Portable.zip) | Download and extract each new version manually. |
+
+## Build from source
+
+Install the .NET 10 SDK and run these commands from the repository root.
+
+```powershell
+git submodule update --init --recursive
 dotnet build src/SourceGit.csproj -c Debug
+dotnet build cli/GitO.Cli.csproj -c Debug
 ```
 
-Unreal plugin:
+To rebuild the Unreal plugin separately, run `.\unreal\build-plugin.ps1 -EngineVersion 5.8`.
 
-```
-powershell -ExecutionPolicy Bypass -File unreal\build-plugin.ps1 -EngineVersion 5.8
-```
+## Credits and license
 
-## Built with AI
+GitO is based on [SourceGit](https://github.com/sourcegit-scm/sourcegit). Thanks to its authors and contributors for the Git client that powers GitO. GitO is an independent project and is not affiliated with or endorsed by SourceGit.
 
-GitO's changes to SourceGit and the Unreal plugin were written with AI assistance ([Claude Code](https://claude.com/claude-code) by Anthropic). The app icon was generated with ChatGPT (OpenAI). Osman Yılmaztürk directs, reviews and tests the work.
+Osman Yılmaztürk directs, reviews and tests GitO. Development used Claude Code and OpenAI Codex. The app icon was generated with ChatGPT.
 
-## License
+[MIT license](LICENSE) · [Third-party notices](THIRD-PARTY-LICENSES.md)
 
-[MIT](LICENSE). SourceGit's copyright notice is kept in `LICENSE` together with GitO's. Third-party libraries, fonts, grammar files and icons keep their own licenses, listed in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md). Both files ship with the app.
-
-Unreal Engine is a trademark of Epic Games, Inc. The plugin only calls engine APIs and contains no engine source; you need your own Unreal Engine license to use it.
+Unreal Engine is a trademark of Epic Games, Inc. The plugin calls engine APIs and contains no engine source. You need your own Unreal Engine license to use it.

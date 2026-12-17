@@ -10,12 +10,11 @@ This guide is for people who use GitO on Unreal Engine projects. It covers what 
 |---|---|---|
 | **Merge in Unreal** | Three-way merge of a conflicted `.uasset`, change by change: Unreal combines both branches in the background, and a merge window opens only when the same thing was changed on both sides. | UE 5.8 (Launcher) |
 | **Compare in Unreal** | Opens Unreal's diff with Ours on the left and Theirs on the right. | Any UE version GitO can find |
-| **Unreal's merge window** | Fallback for assets GitO's plugin can't read (e.g. levels): Unreal's own window, which keeps one side. | Any UE version GitO can find |
 | **LFS locks** | Lock and unlock files from the file context menu; see all locks in the **LFS Locks** window. | Git LFS, a server with LFS locking |
 | **Conflict Radar** | Warns when a file you are changing is also being changed on another branch. | — |
 
 ### Which assets merge change by change
-
+| Asset | Supported changes | Unsupported changes that block staging |
 | Asset | Merged change by change | Listed for you to decide (can't be taken from theirs yet) |
 |---|---|---|
 | **Blueprint** (also Widget and Anim Blueprints) | nodes, wires, pin values, node settings, member variables, function graphs (add, remove, rename), Class Defaults, Class Settings, properties of components that exist on both sides, widget and slot settings, widgets added to an existing panel | parent class, interfaces, event graphs and state machines added or removed, components added/removed/moved, widgets removed or moved, widget animations |
@@ -23,9 +22,9 @@ This guide is for people who use GitO on Unreal Engine projects. It covers what 
 | **Data Table** | rows added or removed, every row field | row struct change |
 | **Material Instance** | parameter values, static switches, parent, base property overrides | material layers, static component masks |
 
-Anything in the right column is shown in the merge window as "can't merge automatically". You can leave it out, which keeps your (ours) version of that part.
+If the plugin reports an unsupported change, GitO stops before staging. Inspect the report and the backup in **More → UE Backups** before resolving the file manually.
 
-Not merged change by change yet: timelines, inherited component overrides, function local variables, and levels (`.umap`). Levels go to Unreal's own merge window. Most level conflicts disappear with [One File Per Actor](#levels-one-file-per-actor).
+Timelines, inherited component overrides and function local variables also have limitations. See [One File Per Actor](#levels-one-file-per-actor) for ways to reduce level conflicts.
 
 ## 2. Install
 
@@ -37,24 +36,24 @@ That's all. Nothing goes into the engine folder or into your project.
 
 ### Where the merge plugin lives
 
-GitO ships the GitBlueprintMerge plugin (built for UE 5.8) and copies it on startup to:
+The Windows release loads GitBlueprintMerge from the following folder next to GitO.exe.
 
 ```
-%APPDATA%\MyGitGUI\UnrealPlugins\5.8\GitBlueprintMerge\
+UnrealPlugins\5.8\GitBlueprintMerge\
 ```
 
 - Unreal loads it from there only while GitO merges (`-PLUGIN=... -EnablePlugins=GitBlueprintMerge`). When you open your project normally, the plugin isn't loaded.
 - Your `.uproject` and `Plugins` folder are never changed, so teammates who don't use GitO see no difference.
-- To reinstall it, close Unreal, delete that folder and start GitO again.
-- **Don't install the plugin yourself** (not into the project's or the engine's `Plugins` folder, not from the GitO source code). A second copy can keep Unreal from starting when GitO merges. The conflict panel lists such copies with a **Show** button: close Unreal and delete them.
+- If files are missing, repair the installation or extract a fresh copy of the portable release.
+- Avoid a second copy in your project or engine. Use **Show** to locate duplicates and check with your team before moving any project files.
 
 ### Engine versions
 
-| Your project uses | Merge in Unreal | Compare / Unreal's merge window |
+| Your project uses | Merge in Unreal | Compare in Unreal |
 |---|---|---|
 | UE 5.8 from the Launcher | ✅ | ✅ |
-| Another Launcher version (5.7, 5.9, ...) | ❌ falls back to Unreal's window | ✅ |
-| A source-built engine (`EngineAssociation` is a `{GUID}`) | ❌ falls back to Unreal's window | ✅ if the build is registered (it registers itself when you run `Setup.bat` / `GenerateProjectFiles.bat`) |
+| Another Launcher version (5.7, 5.9, ...) | Unavailable | ✅ |
+| A source-built engine (`EngineAssociation` is a `{GUID}`) | Unavailable | ✅ if the build is registered (it registers itself when you run `Setup.bat` / `GenerateProjectFiles.bat`) |
 
 GitO reads the engine version from the `EngineAssociation` field of the `.uproject`. It finds the project by walking up from the conflicted asset's folder, so the `.uproject` can sit anywhere above `Content`.
 
@@ -95,25 +94,11 @@ Plugins/*/Intermediate/
 
 ### Levels: One File Per Actor
 
-By default a level (`.umap`) keeps all its actors in one file. Two people who edit the same level then always conflict, even when they touched different actors, and the conflict can only be solved by keeping one side.
+GitO 0.2.1 disables level merges, including external actor and external object files. Unreal's native four-file merge is disabled too.
 
-With **One File Per Actor** each actor is saved as its own small file under `Content/__ExternalActors__/<level path>/`. People who edit different actors no longer conflict; only two edits to the same actor do. GitO merges a level only when both sides use One File Per Actor. Mixing the two layouts is not supported.
+One File Per Actor stores actors separately under `Content/__ExternalActors__/`. It can reduce conflicts when teammates edit different actors. Coordinate conversion across branches before enabling it.
 
-Unreal names actor files with hashes (`KDQKXSPLQ9292KQZ84OBHK.uasset`). In Local Changes and on the conflict panel GitO shows the actor's name and class instead (`Light_Main  PointLight`), grouped under `<level> · actors`; the real path is in the tooltip, and the filter box finds actors by name.
-
-**Conflicted actors** are merged in Unreal, all actors of a level together, by you: save your work and close Unreal, then click any of them in GitO and press **Resolve level in Unreal**. Unreal opens the level with a merge window:
-- **Left:** the conflicted actors, in two groups: changed on both sides, and deleted on one side.
-- **Right:** the selected actor's changed properties, grouped by Details category (Transform, Light, Rendering, ...). Each row says who changed it (**Both changed**, **Ours changed**, **Theirs changed**, **Same on both**) and shows Base, Ours, Theirs and the value **In level** now.
-- **Choices:** for every change pick **Ours**, **Theirs** or **Neither**. Neither keeps the level's current value, which you can set by hand in the Details panel. The same three buttons on a category row, next to **This actor** and next to **Whole level** choose for all of them at once.
-- **Deleted on one side:** pick **Keep** or **Delete**; the window lists what the other side changed. Delete warns that the actor's file is removed.
-- Nothing is chosen for you, and the level shows each choice right away. A value edited in the level after you chose a side is marked in amber; the level's value is saved.
-- **Merge** shows a summary first (saved and deleted actors, Neither values, hand edits, other unsaved changes in Unreal), then saves the actors and GitO stages them. **Cancel**, the window's X or closing Unreal asks first and leaves everything conflicted.
-
-GitO tells you when a level isn't set up this way:
-- **Local Changes:** a yellow note when you change such a level. **Turn it on...** lists what to check first; after you press OK, GitO converts the level with Unreal in the background (Unreal Editor must be closed; it can lock the level with Git LFS first). Nothing is committed: commit the level with the new actor files yourself. **I'll do it myself in Unreal** opens this section instead. **Don't show again** turns the note off for that level.
-- **Conflict panel:** a note on a conflicted level. If One File Per Actor was turned on in only one of the two branches, the note says which one: take that side, then redo the other branch's changes to the level in Unreal.
-
-**Turn it on for an existing level yourself** (what GitO's button does for you):
+**Enable One File Per Actor in Unreal**
 1. Make sure nobody else has unpushed changes to this level (ask your team, or lock the `.umap`). Converting rewrites the level, so changes made elsewhere to the old one-file version can't be merged into it afterwards.
 2. Open the level in Unreal and save it.
 3. **Window → World Settings**, category **World**: tick **Use External Actors**.
@@ -138,10 +123,10 @@ A conflict happens when you merge, rebase, cherry-pick or pull and both branches
    1. GitO extracts the Base, Ours and Theirs versions of the asset (LFS files are downloaded if needed).
    2. Unreal merges them in the background, without a window. This takes as long as starting the editor once.
    3. **No conflicts:** the merged asset is saved into your project and staged. Done.
-   4. **Conflicts, or changes that can't be taken automatically:** Unreal opens with the merge window (see below). When you press **Merge** there, the result is saved and staged, and Unreal closes.
+   4. **Conflicting supported edits** open the plugin's merge window. Choose the changes to keep and press **Merge**. GitO validates the result before staging it.
 4. Check the asset in Unreal, then commit (or continue the rebase) in GitO.
 
-If the plugin can't read the asset (for example a level), GitO opens Unreal's own merge window instead, which keeps one whole side.
+If the plugin cannot read the asset or reports unsupported changes, the merge stops. Review the report before choosing how to proceed.
 
 ### The merge window
 
@@ -158,12 +143,12 @@ If the plugin can't read the asset (for example a level), GitO opens Unreal's ow
 |---|---|
 | No **Unreal Editor** card on a `.uasset` conflict | GitO didn't find a `.uproject` above the asset's folder. Check the asset is inside the project folder. |
 | "Unreal Editor for this project's engine version was not found." | Check the `EngineAssociation` in the `.uproject` matches an installed engine (`5.8` for a Launcher install). For a source build, run `Setup.bat` once so it registers. |
-| **Merge in Unreal** opens Unreal's "keep one side" window | The project isn't on UE 5.8 from the Launcher, or the asset type isn't supported. The card's text tells you which. |
-| Plugin folder missing | GitO copies the plugin on startup and again when you open a conflicted asset. If the card says GitO couldn't set it up, close Unreal and start GitO again. |
-| "A second copy of the merge plugin can keep Unreal from starting" | You (or a teammate) installed GitBlueprintMerge by hand. Close Unreal, press **Show** and delete that folder. If it is in the project, also remove it from Git. |
+| **Merge in Unreal** is unavailable | Check the engine version and asset type. Level merging and native four-file merging are disabled. |
+| Plugin folder missing | Check the UnrealPlugins folder next to GitO.exe. Reinstall GitO or extract a fresh portable copy. |
+| Duplicate plugin warning | Use **Show** to find the second copy. Close Unreal and check whether the project depends on it before making changes. |
 | "Unreal stopped before GitO's merge plugin started" | Unreal couldn't load the project or a plugin. Open the project in Unreal once to see the error; the message names the log and its last error. |
 | "cannot be saved as it has only been partially loaded" | The asset is open in another Unreal editor. Close the editor and run the merge again. |
 | "calls the function ..., which this editor build doesn't have" | The other branch added or changed C++ that your editor isn't built with yet. Build the project's C++ (the merged source is already in your working copy), then run **Merge in Unreal** again. |
 | Unreal closed before the merge finished | Read the log at `%TEMP%\MyGitGUI\Unreal\last-merge.log`. Project errors unrelated to the asset can appear there too; the merge result is what counts. |
 | The first merge is slow | Unreal compiles shaders and loads the project the first time, like a normal editor start. |
-| Windows SmartScreen warns about the setup | The installer isn't code-signed yet: "More info" → "Run anyway". |
+| Windows SmartScreen warns about the setup | The installer is unsigned. Verify the download against the digest on the [release page](https://github.com/OsmYlmztrk/GitO/releases/latest). |
